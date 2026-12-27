@@ -10,7 +10,7 @@ export async function loadTextures(anisotropy) {
     });
     jobs.push(t); return t;
   };
-  for (const n of ['rock', 'moss', 'litter', 'bark', 'wood']) { T[n] = {}; get(n, true).then((t) => { T[n].map = t; }); get(n + '_n', false).then((t) => { T[n].normal = t; }); }
+  for (const n of ['rock', 'moss', 'litter', 'bark', 'wood', 'sand']) { T[n] = {}; get(n, true).then((t) => { T[n].map = t; }); get(n + '_n', false).then((t) => { T[n].normal = t; }); }
   T.water = {}; get('water_n', false).then((t) => { T.water.normal = t; });
   for (const n of ['leaves', 'fern']) { T[n] = {}; get(n, true, true).then((t) => { T[n].map = t; }); get(n + '_a', false, true).then((t) => { T[n].alphaMap = t; }); }
   await Promise.all(jobs);

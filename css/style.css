@@ -57,3 +57,4 @@ button.primary:hover { background: #d9ea92; }
 .pair { display: flex; gap: 6px; margin-top: 8px; } .pair button { flex: 1; }
 #hud.clean > * { visibility: hidden; }
 [data-device=mobile] #cam-panel { max-height: 46dvh; }
+.row select { grid-column: 2 / -1; width: 100%; min-height: 44px; padding: 0 10px; font: inherit; color: var(--ink); background: #20291a; border: 1px solid var(--line); border-radius: 8px; }

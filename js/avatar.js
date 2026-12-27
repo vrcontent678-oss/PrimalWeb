@@ -49,11 +49,11 @@ const GEO = {
   eyes: mergeGeometries([ball(-0.037, 0.017, -0.083, 0.0145, 0.0135, 0.012, 14), ball(0.037, 0.017, -0.083, 0.0145, 0.0135, 0.012, 14)]),
   iris: mergeGeometries([ball(-0.037, 0.016, -0.0925, 0.0062, 0.0062, 0.0035, 10), ball(0.037, 0.016, -0.0925, 0.0062, 0.0062, 0.0035, 10)]),
 };
-// Right hand, palm down, fingers toward -Z; mirrored for the left.
+// Right hand, palm down, fingers toward -Z; mirrored for the left. Three digits: two thick fingers and a thumb.
 const handGeo = (m) => {
-  const parts = [ball(0, 0, 0.005, 0.047, 0.024, 0.054, 16)];
-  for (let i = 0; i < 4; i++) { const x = (-0.033 + i * 0.022) * m, L = [0.032, 0.038, 0.036, 0.027][i]; parts.push(ball(x, -0.003, -0.058, 0.0125, 0.0135, L * 0.8, 10), ball(x * 1.08, -0.013, -0.058 - L, 0.0115, 0.012, L * 0.62, 10)); }
-  parts.push(ball(-0.049 * m, -0.008, -0.014, 0.014, 0.0135, 0.03, 10));
+  const parts = [ball(0, 0, 0.005, 0.048, 0.025, 0.054, 18)];
+  for (const [x, L] of [[-0.024, 0.04], [0.025, 0.036]]) for (let k = 0; k < 5; k++) parts.push(ball(x * (1 + k * 0.03) * m, -0.001 - k * k * 0.0011, -0.044 - k * L * 0.42, 0.0195 - k * 0.0009 + (k === 2 ? 0.0012 : 0), 0.0185 - k * 0.001, 0.021, 14));
+  parts.push(ball(-0.05 * m, -0.006, -0.012, 0.018, 0.017, 0.03, 12), ball(-0.064 * m, -0.012, -0.038, 0.0155, 0.015, 0.024, 12));
   return mergeGeometries(parts);
 };
 const HANDS = [handGeo(-1), handGeo(1)];

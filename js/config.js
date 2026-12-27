@@ -9,7 +9,7 @@ export const CONFIG = {
   photonRegion: 'us',
 
   // Players only meet players on the same version. Change it when an update breaks old clients.
-  gameVersion: '1.0',
+  gameVersion: '1.1',
 
   // People per room, spectators included.
   maxPlayers: 10,
@@ -30,6 +30,6 @@ export const CONFIG = {
     velocityLimit: 0.3,     // pushes slower than this don't launch you
   },
 
-  // With this many gorillas or more, tag turns into infection.
-  infectionPlayers: 4,
+  // Seconds between everyone being caught and the next infection round.
+  roundBreak: 6,
 };

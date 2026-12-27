@@ -25,8 +25,11 @@
   <h1>PrimalWeb</h1>
   <p id="mode-note"></p>
   <div class="row"><label for="name">Name</label><input id="name" maxlength="14" autocomplete="off" spellcheck="false"></div>
+  <div class="row"><label for="map">Map</label><select id="map"></select></div>
+  <div class="row"><label for="rule">Game mode</label><select id="rule"></select></div>
   <div class="row"><label for="room">Room code</label><input id="room" maxlength="8" placeholder="Empty = public" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
   <div class="row"><label for="hue">Fur</label><input id="hue" type="range" min="0" max="360"><span id="swatch"></span></div>
+  <p class="fine">Joining a room that already exists uses that room's map and mode.</p>
   <label class="check"><input id="want-mic" type="checkbox"> Turn on my mic when I join</label>
   <p id="net-note">Multiplayer is off until a Photon App ID is added to <code>js/config.js</code>.</p>
   <button id="vr" class="primary" hidden>Play in VR</button>

@@ -33,6 +33,17 @@ PrimalWeb sends voice directly between browsers (WebRTC) and uses your Realtime 
 
 Share a private room with `?room=CODE` at the end of the address.
 
+## Maps and game modes
+
+Pick both in the menu before you join.
+
+- **Maps:** Forest, and Beach (a cove with palms, a pier, stilt huts and a shipwreck). Hands sound different on sand, water, wood and rock at the beach.
+- **Tag:** one gorilla is it. Tag someone to pass it on.
+- **Infection:** one gorilla starts infected and everyone they catch joins them. The last one caught wins, then a new round starts. `roundBreak` in `js/config.js` sets the pause between rounds.
+
+Public rooms only match people who picked the same map and mode. With a room code, everyone gets the map and mode of whoever opened the room.
+Links can choose too: `?map=beach&mode=infection&room=CODE`.
+
 ## Controls
 
 | Device | Controls |

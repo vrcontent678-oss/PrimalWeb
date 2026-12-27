@@ -13,8 +13,8 @@ class Net {
 }
 
 export class PhotonNet extends Net {
-  async join(room) {
-    this.want = room; this.closed = false;
+  async join(room, kind) {
+    this.want = room; this.kind = kind; this.closed = false;
     this.onStatus('Connecting to Photon…');
     const { createRealtimeClient } = await import('@photonengine/realtime-core');
     const c = this.client = await createRealtimeClient({ appId: CONFIG.photonAppId.trim(), appVersion: CONFIG.gameVersion, regionSelection: 'select' });
@@ -33,8 +33,8 @@ export class PhotonNet extends Net {
       await c.selectRegion(want);
     }
     await connecting;
-    const opts = { maxPlayers: CONFIG.maxPlayers };
-    const r = room ? await c.joinOrCreateRoom('p_' + room, { ...opts, isVisible: false }) : await c.joinRandomOrCreateRoom(opts);
+    const opts = { maxPlayers: CONFIG.maxPlayers, customProperties: kind, lobbyProperties: Object.keys(kind) };
+    const r = room ? await c.joinOrCreateRoom('p_' + room, { ...opts, isVisible: false }) : await c.joinRandomOrCreateRoom(opts, { filter: kind });
     this.id = c.localPlayer.number; this.connected = true; this.retry = 0;
     for (const p of r.players) if (p.number !== this.id) this.peers.add(p.number);
     this.onStatus('Online');
@@ -50,7 +50,7 @@ export class PhotonNet extends Net {
   again(cause) {
     const wait = Math.min(30, 2 ** (this.retry = (this.retry || 0) + 1));
     this.onStatus(`Lost connection (${cause}). Retrying in ${wait}s`);
-    setTimeout(() => { if (!this.closed) this.join(this.want).catch((e) => { this.client?.dispose(); this.again(e.code || e.message); }); }, wait * 1000);
+    setTimeout(() => { if (!this.closed) this.join(this.want, this.kind).catch((e) => { this.client?.dispose(); this.again(e.code || e.message); }); }, wait * 1000);
   }
   get isMaster() { return !this.connected || this.client.room?.isMasterClient !== false; }
   send(code, data, to) {
@@ -61,9 +61,10 @@ export class PhotonNet extends Net {
 }
 
 export class LocalNet extends Net {
-  async join(room) {
-    this.id = 1 + Math.floor(Math.random() * 1e9); this.connected = true; this.seen = new Map();
-    const ch = this.ch = new BroadcastChannel('primalweb-' + CONFIG.gameVersion + '-' + room);
+  async join(room, kind) {
+    this.id = (Date.now() % 1e8) * 10 + Math.floor(Math.random() * 10); // oldest tab hosts, as in Photon
+    this.connected = true; this.seen = new Map();
+    const ch = this.ch = new BroadcastChannel('primalweb-' + CONFIG.gameVersion + '-' + (room || kind.map + '-' + kind.mode));
     ch.onmessage = ({ data: m }) => {
       if (m.to && m.to !== this.id) return;
       if (m.bye) { this.drop(m.from); return; }

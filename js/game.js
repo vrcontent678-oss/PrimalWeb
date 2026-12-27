@@ -26,7 +26,7 @@ const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim
 
 export class Game {
   constructor({ scene, net, voice, sound, shells }) {
-    Object.assign(this, { scene, net, voice, sound, shells, players: new Map(), me: { name: 'Gorilla', hue: 30, playing: false }, it: [], mode: 'wait', since: 0, onChange: () => {}, onTagged: () => {} });
+    Object.assign(this, { scene, net, voice, sound, shells, players: new Map(), me: { name: 'Gorilla', hue: 30, playing: false }, it: [], mode: 'wait', rule: 'tag', map: 'forest', last: 0, since: 0, onRoom: () => {}, onRound: () => {}, onChange: () => {}, onTagged: () => {} });
     this.sent = 0; this.tick = 0; this.lastReport = 0; this.pose = null;
     net.onJoin = (id) => { this.players.set(id, this.players.get(id) || { id, name: '…', hue: 30, playing: false, snaps: [], avatar: null }); this.hello(id); voice.connect(id); if (net.isMaster) this.net.send(EV.GAME, this.state(), id); this.onChange(); };
     net.onLeave = (id) => { const p = this.players.get(id); p?.avatar?.dispose(); this.players.delete(id); voice.close(id); this.onChange(); };
@@ -38,38 +38,43 @@ export class Game {
       p.avatar?.setLook(p.hue, p.name); this.paint(); this.onChange();
     });
     net.on(EV.POSE, (id, b) => { const p = this.players.get(id), s = p?.avatar && unpack(b); if (!s) return; p.snaps.push(s); if (p.snaps.length > 12) p.snaps.shift(); });
-    net.on(EV.GAME, (id, m) => { if (!Array.isArray(m.it) || net.isMaster) return; const was = this.isIt(net.id); this.it = m.it.map(Number); this.mode = m.mode === 'infection' ? 'infection' : m.mode === 'tag' ? 'tag' : 'wait'; this.applied(was); });
+    net.on(EV.GAME, (id, m) => { if (!Array.isArray(m.it) || net.isMaster) return; const was = this.isIt(net.id); this.it = m.it.map(Number); this.mode = ['infection', 'tag', 'over'].includes(m.mode) ? m.mode : 'wait'; this.last = Number(m.last) || 0;
+      this.rule = m.rule === 'infection' ? 'infection' : 'tag'; if (typeof m.map === 'string' && m.map !== this.map) this.onRoom(m.map); this.applied(was); });
     net.on(EV.TAG, (id, m) => { if (net.isMaster) this.judge(id, Number(m.t)); });
     net.on(EV.TAP, (id, m) => { const p = this.players.get(id); if (p?.avatar) sound.tap(p.avatar.pose.hand[m.h ? 1 : 0], Math.min(1, Math.max(0, Number(m.k) || 0))); });
   }
   hello(to) { this.net.send(EV.HELLO, { n: this.me.name, h: this.me.hue, p: this.me.playing }, to); }
   setMe(o) { Object.assign(this.me, o); this.me.name = cleanName(this.me.name); this.hello(); this.onChange(); }
-  state() { return { it: this.it, mode: this.mode }; }
+  state() { return { it: this.it, mode: this.mode, rule: this.rule, map: this.map, last: this.last }; }
   isIt(id) { return this.it.includes(id); }
   playingIds() { const l = [...this.players.values()].filter((p) => p.playing).map((p) => p.id); if (this.me.playing) l.push(this.net.id); return l; }
   nameOf(id) { return id === this.net.id ? this.me.name : this.players.get(id)?.name ?? '?'; }
-  position(id) { return id === this.net.id ? this.pose : this.players.get(id)?.avatar?.pose; }
+  headOf(id) { return id === this.net.id ? this.pose?.head : this.players.get(id)?.snaps.at(-1)?.v[0]; }
 
   paint() { for (const p of this.players.values()) p.avatar?.setIt(this.isIt(p.id)); }
-  applied(was) { this.paint(); this.since = now(); if (!was && this.me.playing && this.isIt(this.net.id)) this.onTagged(); this.onChange(); }
+  applied(was) { this.paint(); this.since = now(); if (this.mode !== this.shown || this.mode === 'infection' && this.it.length === 1 && this.it[0] !== this.first) { this.shown = this.mode; this.first = this.it[0]; this.onRound(this.mode); }
+    if (!was && this.me.playing && this.isIt(this.net.id)) this.onTagged(); this.onChange(); }
   publish(it, mode) { const was = this.isIt(this.net.id); this.it = it; this.mode = mode; this.applied(was); this.net.send(EV.GAME, this.state()); }
 
   // Runs only on the room's master client.
   judge(from, to) {
     const ids = this.playingIds();
     if (!this.isIt(from) || this.isIt(to) || !ids.includes(from) || !ids.includes(to)) return;
-    const a = this.position(from), b = this.position(to);
-    if (!a || !b || a.head.distanceTo(b.head) > 3.5) return;
-    if (this.mode === 'infection') this.publish([...this.it, to], 'infection');
-    else if (now() - this.since > NO_TAG_BACK || this.prev !== to) { this.prev = from; this.publish([to], 'tag'); }
+    const a = this.headOf(from), b = this.headOf(to);
+    if (!a || !b || a.distanceTo(b) > 3.5) return;
+    if (this.mode === 'infection') { const it = [...this.it, to]; if (ids.every((i) => it.includes(i))) { this.last = to; this.publish(it, 'over'); } else this.publish(it, 'infection'); }
+    else if (this.mode === 'tag' && (now() - this.since > NO_TAG_BACK || this.prev !== to)) { this.prev = from; this.publish([to], 'tag'); }
   }
+  // Called from a timer, not the frame loop, so rounds go on while the host's tab is in the background.
   referee() {
+    if (!this.net.connected || !this.net.isMaster || now() - this.tick < 0.5) return; this.tick = now();
     const ids = this.playingIds(), it = this.it.filter((i) => ids.includes(i));
     if (ids.length < 2) { if (this.mode !== 'wait') this.publish([], 'wait'); return; }
-    const mode = ids.length >= CONFIG.infectionPlayers ? 'infection' : 'tag', pick = () => ids[(Math.random() * ids.length) | 0];
+    const mode = this.rule, pick = () => { const l = ids.filter((i) => i !== this.first); return l[(Math.random() * l.length) | 0]; }; // never the same starter twice
+    if (this.mode === 'over') { if (now() - this.since > CONFIG.roundBreak) this.publish([pick()], mode); return; }
     if (!it.length) return this.publish([pick()], mode);
-    if (mode !== this.mode) return this.publish(mode === 'tag' ? [it[0]] : it, mode);
-    if (it.length === ids.length) { if (now() - this.since > 4) this.publish([pick()], mode); return; } // everyone caught: new round
+    if (mode !== this.mode) return this.publish([it[0]], mode);
+    if (mode === 'infection' && it.length === ids.length) { this.last = 0; return this.publish(it, 'over'); } // the last survivor left
     if (it.length !== this.it.length) this.publish(it, mode);
   }
 
@@ -92,7 +97,6 @@ export class Game {
       p.talking = mouth > 0.12;
     }
     if (this.pose && this.isIt(this.net.id) && t - this.lastReport > 0.3) this.reach(t);
-    if (this.net.connected && this.net.isMaster && t - this.tick > 0.5) { this.tick = t; this.referee(); }
   }
   reach(t) { // my hands against everyone's head and chest
     for (const p of this.players.values()) {

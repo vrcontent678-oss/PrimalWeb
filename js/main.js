@@ -5,7 +5,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CONFIG } from './config.js';
 import { loadTextures } from './assets.js';
-import { buildWorld, WORLD_RADIUS } from './world.js';
+import { buildForest } from './world.js';
+import { buildBeach } from './beach.js';
 import { Locomotion } from './locomotion.js';
 import { Avatar, avatarTime } from './avatar.js';
 import { Spectator } from './spectator.js';
@@ -16,6 +17,7 @@ import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { SimPlayer } from './sim.js';
 
+const MAPS = { forest: { name: 'Forest', build: buildForest }, beach: { name: 'Beach', build: buildBeach } }, RULES = { tag: 'Tag', infection: 'Infection' };
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search);
 
 // ── what are we running on? ──
@@ -46,8 +48,26 @@ async function start() {
   const step = async (t) => { $('loading-text').textContent = t; await new Promise((r) => setTimeout(r, 20)); };
   await step('Loading textures');
   const T = await loadTextures(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
-  await step('Shaping the ground');
-  const world = await buildWorld(scene, renderer, T, { low, shadow: low ? 2048 : 4096, grass: low ? 17000 : 95000, onStep: step });
+
+  // ── maps: built when chosen, swapped in when ready ──
+  const save = JSON.parse(localStorage.getItem('primalweb') || '{}'), pick = (list, ...ids) => ids.find((id) => Object.hasOwn(list, id));
+  let world = null, wantMap = '', busy = null, onWorld = () => {}, grassK = 1;
+  const setGrass = (k) => { grassK = k; world.grassDensity(k); };
+  function loadMap(id) {
+    wantMap = id;
+    return busy ||= (async () => {
+      while (world?.id !== wantMap) {
+        const id = wantMap; if (!renderer.xr.isPresenting) $('loading').classList.remove('done');
+        await step('Shaping the ground');
+        const next = await MAPS[id].build(scene, renderer, T, { low, shadow: low ? 2048 : 4096, grass: low ? 17000 : 95000, onStep: step }), old = world;
+        next.id = id; world = next; scene.add(next.root); setGrass(grassK);
+        if (old) { scene.remove(old.root); old.root.userData.env.dispose(); old.sun.dispose(); old.root.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map?.isCanvasTexture) o.material.map.dispose(); o.material.dispose(); } }); }
+        renderer.shadowMap.needsUpdate = true; onWorld();
+      }
+      $('loading').classList.add('done');
+    })().finally(() => { busy = null; });
+  }
+  await loadMap(pick(MAPS, params.get('map'), save.map) || 'forest');
 
   // ── cinematic pass (PC only; headsets render straight to the display) ──
   let composer = null;
@@ -71,7 +91,9 @@ async function start() {
   let self = null, session = null, joined = false, room = '', status = '';
 
   // ── menu ──
-  const save = JSON.parse(localStorage.getItem('primalweb') || '{}');
+  for (const [id, list] of [['map', MAPS], ['rule', RULES]]) $(id).append(...Object.entries(list).map(([k, v]) => new Option(v.name || v, k)));
+  $('map').value = world.id; $('rule').value = pick(RULES, params.get('mode'), save.rule) || 'infection';
+  $('map').addEventListener('change', () => loadMap($('map').value).catch((e) => toast('Could not load that map: ' + e.message, true)));
   $('name').value = save.name || 'Gorilla' + ((Math.random() * 900 + 100) | 0); $('hue').value = save.hue ?? (Math.random() * 360) | 0;
   $('room').value = (params.get('room') || '').toUpperCase().slice(0, 8);
   const swatch = () => { $('swatch').style.background = `hsl(${$('hue').value} 50% 30%)`; }; swatch(); $('hue').addEventListener('input', swatch);
@@ -87,11 +109,17 @@ async function start() {
     const list = $('players'), rows = [[net.id, game.me.name, game.me.playing], ...[...game.players.values()].map((p) => [p.id, p.name, p.playing])];
     list.replaceChildren(...rows.map(([id, name, playing]) => { const li = document.createElement('li'); li.textContent = name + (id === net.id ? ' (you)' : ''); li.dataset.id = id; li.className = playing ? (game.isIt(id) ? 'it' : 'in') : 'watching'; return li; }));
     const playing = game.playingIds().length;
-    $('status').textContent = status; $('mode').textContent = playing < 2 ? 'Tag starts with 2 gorillas' : game.mode === 'infection' ? `Infection: ${game.it.length} of ${playing} caught` : `Tag: ${game.nameOf(game.it[0])} is it`;
-    world.setBoard('PRIMALWEB', [room ? `Room ${room}` : online ? 'Public room' : 'Offline', $('mode').textContent, '', ...rows.filter((r) => r[2]).slice(0, 3).map((r) => r[1])]);
+    $('status').textContent = status; $('mode').textContent = playing < 2 || game.mode === 'wait' ? `${RULES[game.rule]} starts with 2 gorillas` : game.mode === 'infection' ? `Infection: ${game.it.length} of ${playing} caught` : game.mode === 'over' ? (game.last ? `${game.nameOf(game.last)} survived longest` : 'Everyone is infected') : `Tag: ${game.nameOf(game.it[0])} is it`;
+    world.setBoard('PRIMALWEB', [`${MAPS[world.id].name} · ${RULES[game.rule]}`, room ? `Room ${room}` : online ? 'Public room' : 'Offline', $('mode').textContent, '', ...rows.filter((r) => r[2]).slice(0, 3).map((r) => r[1])]);
   };
+  game.onRound = (m) => { // everyone hears about rounds, spectators too
+    if (m === 'infection' && game.it[0] !== net.id) toast(`${game.nameOf(game.it[0])} is infected. Run!`);
+    if (m === 'over') toast(game.last === net.id ? 'You survived longest!' : game.last ? `${game.nameOf(game.last)} survived longest!` : 'Everyone is infected!');
+  };
+  game.onRoom = (map) => { if (!Object.hasOwn(MAPS, map)) return; game.map = map; $('map').value = map; toast(`This room is on ${MAPS[map].name}`); loadMap(map).catch((e) => toast('Could not load the map: ' + e.message, true)); };
+  game.rule = $('rule').value; $('rule').addEventListener('change', () => { game.rule = $('rule').value; refresh(); });
   game.onChange = refresh; net.onStatus = (s) => { status = s; refresh(); };
-  game.onTagged = () => { toast(game.mode === 'infection' ? 'You are infected. Catch the rest!' : 'You are it!'); sound.tagged(loco.head); buzz(0, 1, 250); buzz(1, 1, 250); };
+  game.onTagged = () => { if (game.mode !== 'over') toast(game.mode === 'infection' ? 'You are infected. Catch the rest!' : 'You are it!'); sound.tagged(loco.head); buzz(0, 1, 250); buzz(1, 1, 250); };
 
   const micLabel = () => { const s = voice.live ? 'on' : 'off'; $('mic').dataset.state = s; $('mic').textContent = 'Mic ' + s; };
   const toggleMic = async () => { try { const on = await voice.toggle(); toast(on ? 'Mic on' : 'Mic off'); } catch (e) { toast(e.name === 'NotAllowedError' ? 'Microphone is blocked. Allow it in the browser’s site settings.' : e.message, true); } micLabel(); };
@@ -101,10 +129,10 @@ async function start() {
   async function join() {
     if (joined) return; joined = true;
     room = $('room').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-    const me = { name: $('name').value, hue: Number($('hue').value) }; localStorage.setItem('primalweb', JSON.stringify(me)); game.setMe(me);
+    const me = { name: $('name').value, hue: Number($('hue').value) }; localStorage.setItem('primalweb', JSON.stringify({ ...me, map: $('map').value, rule: $('rule').value })); game.setMe(me); game.map = $('map').value; game.rule = $('rule').value;
     sound.resume(); $('menu').hidden = true; $('hud').hidden = false; spectator.enabled = true;
     const wantsMic = $('want-mic').checked;
-    try { await net.join(room); game.hello(); }
+    try { await net.join(room, { map: game.map, mode: game.rule }); game.hello(); }
     catch (e) { console.error(e); const c = e.code || ''; status = 'Offline: ' + ({ invalidAuthentication: 'Photon does not know this App ID. Check js/config.js', maxCcuReached: 'the Photon app is full', serverFull: 'the Photon app is full', roomFull: 'that room is full' }[c] || e.message); toast(status, true); net.leave(); }
     refresh(); if (wantsMic && !voice.track) await toggleMic(); micLabel();
   }
@@ -122,9 +150,9 @@ async function start() {
     session = s; sound.resume();
     s.addEventListener('end', () => {
       session = null; stopPlaying(); const p = loco.head.clone(); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); if (tablet.open) tablet.toggle(); mod.setMode('free');
-      spectator.place(p.clone().add(new THREE.Vector3(0, 1.2, 3)), p); spectator.enabled = true; world.grassDensity(1); dispatchEvent(new Event('resize'));
+      spectator.place(p.clone().add(new THREE.Vector3(0, 1.2, 3)), p); spectator.enabled = true; setGrass(1); dispatchEvent(new Event('resize'));
     });
-    spectator.enabled = !low; if (!low) { mod.target = net.id; mod.setMode('third'); mod.snap = true; } world.grassDensity(low ? 1 : 0.4); camera.position.set(0, 0, 0);
+    spectator.enabled = !low; if (!low) { mod.target = net.id; mod.setMode('third'); mod.snap = true; } setGrass(low ? 1 : 0.4); camera.position.set(0, 0, 0);
     await renderer.xr.setSession(s); fresh = true; beginPlaying(); join();
   }
   $('vr').addEventListener('click', enterVR); $('vr-hud').hidden = !device.vr; $('vr-hud').addEventListener('click', enterVR);
@@ -161,6 +189,7 @@ async function start() {
 
   // ── camera mod ──
   const mod = new CameraMod(shot, world.collision), recorder = new Recorder($('view'));
+  onWorld = () => { loco.world = mod.world = world.collision; sound.setMap(world.id, world); if (self) { spawn(); mod.snap = true; } if (mod.s.mode === 'free') spectator.place(...world.view.map((v) => v.clone())); refresh(); };
   const subjects = () => { const l = [...game.players.values()].filter((p) => p.avatar && p.snaps.length).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, pose: p.avatar.pose })); if (self) l.unshift({ id: net.id, name: game.me.name + ' (you)', avatar: self, pose }); return l; };
   const subject = () => { const l = subjects(); return l.find((p) => p.id === mod.target) || l[0]; };
   function nextSubject() {
@@ -242,7 +271,7 @@ async function start() {
       if (fresh) { fresh = false; spawn(); }
       loco.boosted = game.isIt(net.id);
       const n = Math.max(1, Math.ceil(dt / 0.022)); for (let i = 0; i < n; i++) loco.update(dt / n); // small steps survive frame drops
-      if (loco.position.y < -40 || Math.hypot(loco.head.x, loco.head.z) > WORLD_RADIUS || !Number.isFinite(loco.head.x)) spawn();
+      if (loco.position.y < -40 || Math.hypot(loco.head.x, loco.head.z) > world.radius || !Number.isFinite(loco.head.x)) spawn();
       rigQ.setFromAxisAngle(UP, loco.yaw);
       if (session) { rig.position.copy(loco.position); rig.quaternion.copy(rigQ); }
       pose.head.copy(loco.head); pose.headQ.copy(rigQ).multiply(headQ);
@@ -263,7 +292,7 @@ async function start() {
   renderer.setAnimationLoop((ms, frame) => {
     const t = ms / 1000, dt = Math.min(0.1, Math.max(0, t - last)); last = t; frames++;
     advance(dt, t, frame);
-    // The forest's shadows never change, so only redraw them while PC viewers watch moving gorillas.
+    // The map's shadows never change, so only redraw them while PC viewers watch moving gorillas.
     if (!low && !session && frames % 2 === 0 && (self || game.playingIds().length)) renderer.shadowMap.needsUpdate = true;
     if (session) { if (low ? tablet.open && frames % 3 === 0 : frames % 2 === 0) renderFeed(); renderer.render(scene, camera); }
     else {
@@ -272,11 +301,11 @@ async function start() {
     }
   });
   setInterval(() => { // keep networking alive and show who is talking
-    drawPanel();
+    drawPanel(); game.referee();
     for (const li of $('players').children) li.classList.toggle('talking', !!game.players.get(Number(li.dataset.id))?.talking);
   }, 200);
-  refresh(); micLabel(); $('loading').classList.add('done'); $('menu').hidden = !!sim; 
-  if (params.has('debug')) window.primal = { THREE, renderer, scene, camera: shot, xrCamera: camera, mod, tablet, feed, recorder, world, loco, game, net, voice, spectator, sound, rig, advance, spawn, device };
+  onWorld(); micLabel(); $('loading').classList.add('done'); $('menu').hidden = !!sim; 
+  if (params.has('debug')) window.primal = { THREE, renderer, scene, camera: shot, xrCamera: camera, mod, tablet, feed, recorder, world, loco, game, net, voice, spectator, sound, rig, loadMap, get map() { return world; }, advance, spawn, device };
 }
 
 start().catch((e) => { console.error(e); $('loading').classList.remove('done'); $('loading-text').textContent = /WebGL/i.test(e.message) ? 'This browser could not start WebGL. Turn on hardware acceleration and reload.' : 'PrimalWeb could not start: ' + e.message; });
