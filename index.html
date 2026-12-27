@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>PrimalWeb</title>
+<meta name="description" content="A gorilla tag fan game that runs in your browser, in VR or as a free-camera spectator.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23243018'/><circle cx='16' cy='17' r='9' fill='%23a5b86a'/><circle cx='12.5' cy='15' r='1.8' fill='%23182010'/><circle cx='19.5' cy='15' r='1.8' fill='%23182010'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js",
+  "@photonengine/realtime-core": "https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.1.0/dist/index.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="loading"><h1>PrimalWeb</h1><p id="loading-text" role="status">Loading</p></div>
+
+<main id="menu" hidden>
+  <h1>PrimalWeb</h1>
+  <p id="mode-note"></p>
+  <div class="row"><label for="name">Name</label><input id="name" maxlength="14" autocomplete="off" spellcheck="false"></div>
+  <div class="row"><label for="room">Room code</label><input id="room" maxlength="8" placeholder="Empty = public" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+  <div class="row"><label for="hue">Fur</label><input id="hue" type="range" min="0" max="360"><span id="swatch"></span></div>
+  <label class="check"><input id="want-mic" type="checkbox"> Turn on my mic when I join</label>
+  <p id="net-note">Multiplayer is off until a Photon App ID is added to <code>js/config.js</code>.</p>
+  <button id="vr" class="primary" hidden>Play in VR</button>
+  <button id="watch">Enter with free camera</button>
+  <p class="fine">Voice chat connects players directly, so people in your room could see your IP address. Unofficial fan game, not affiliated with Another Axiom.</p>
+</main>
+
+<div id="hud" hidden>
+  <section id="info"><strong id="mode"></strong><span id="status"></span><ul id="players"></ul></section>
+  <div id="actions"><button id="mic" data-state="off">Mic off</button><button id="vr-hud" hidden>Play in VR</button></div>
+  <p id="controls"></p>
+  <div id="stick"><i id="knob"></i></div>
+  <div id="lift"><button id="up" aria-label="Fly up">▲</button><button id="down" aria-label="Fly down">▼</button></div>
+</div>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
