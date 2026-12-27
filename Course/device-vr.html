@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The VR version | PrimalWeb Course</title>
+<meta name="description" content="How the game reads a headset, places your body and stays fast.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>The VR version</h1>
+<p class="lead">In a headset you are the gorilla. The game runs in the headset's own browser, with nothing to install.</p>
+<h2>Controls</h2>
+<div class="scroll"><table><thead><tr><th>Input</th><th>What it does</th></tr></thead><tbody><tr><td>Your arms</td><td>Push off the ground, trees and rocks. Squeeze a trunk from both sides to climb</td></tr><tr><td>Right stick</td><td>Turn in steps</td></tr><tr><td>A or X</td><td>Mic on and off</td></tr><tr><td>B</td><td>Respawn</td></tr><tr><td>Y</td><td>Camera tablet</td></tr><tr><td>Grip</td><td>Hold the tablet</td></tr><tr><td>Finger or trigger</td><td>Press buttons on the computer and tablet</td></tr></tbody></table></div>
+<h2>Starting VR</h2>
+<p>The button asks the browser for an <code>immersive-vr</code> session with <code>local-floor</code>. That second part means height 0 is your real floor. The browser only allows it on an <code>https</code> page and only after a click.</p>
+<pre data-js="main.js" data-a="requestSession(&#x27;immersive-vr&#x27;" data-b="requestSession(&#x27;immersive-vr&#x27;" data-plus="0"></pre>
+<h2>Reading your hands</h2>
+<p>On every frame the game asks where each controller is. It also works with hand tracking, where it uses your wrist and moves 7 cm forward to the middle of your palm.</p>
+<pre data-js="main.js" data-a="const wrist = src.hand?.get" data-b="if (wrist) h.local.add" data-plus="1"></pre>
+<p>The last line turns the hand. You hold a controller in a fist, but a gorilla has open palms, so the angle has to be corrected or your hands would look twisted.</p>
+<h2>Moving you without moving your head</h2>
+<p>The headset controls the camera, so the game never touches it. The camera sits in a group called <code>rig</code>, and <a href="game-movement.html">the movement code</a> moves that. Turning is done around your head. If it turned around the middle of your room, you'd slide sideways every time.</p>
+<h2>Feeling it</h2>
+<p>When your hand lands, the controller buzzes, harder for faster hits. At the same moment you hear the slap, and so does everyone else:</p>
+<pre data-js="main.js" data-a="loco.onTap = (i, p, k)" data-b="loco.onTap = (i, p, k)" data-plus="0"></pre>
+<h2>Keeping the frame rate</h2>
+<ul>
+<li>Shadows are drawn once, when the map loads. The sun and the trees stay where they are.</li>
+<li>There's no bloom, because that means redrawing the whole view.</li>
+<li>The edges of the view are drawn less sharply, which is called foveation. Lenses blur that area anyway.</li>
+<li>Meshes are joined, so the beach takes only 68 draw calls.</li>
+</ul>
+<h2>Comfort</h2>
+<p>Turning goes in steps of 30 degrees. Going through a tunnel fades to black first. The game never shakes your view.</p>
+<h2>Read next</h2>
+<p><a href="game-movement.html">How the movement works</a> and <a href="game-computer.html">the computer</a> are the two big VR parts. To start from nothing, try <a href="vr.html">getting into VR</a>.</p>
+</main>
+</body>
+</html>

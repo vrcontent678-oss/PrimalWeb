@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Making it look real | PrimalWeb Course</title>
+<meta name="description" content="Sky, light, textures, leaves and fur without heavy effects.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>Making it look real</h1>
+<p class="lead">Most of the look comes from light and textures. That's good news, because both are cheap enough for a headset.</p>
+<h2>Sun, sky and haze</h2>
+<p>The sky is a shader that works out what colour air should be for the sun's position. The game then takes a blurry picture of that sky and uses it to light everything, so shaded places turn slightly blue the way they do outside. This is called image based lighting.</p>
+<pre data-js="world.js" data-a="const sun = new THREE.DirectionalLight" data-b="root.add(sun);" data-plus="0"></pre>
+<p>One warm sun casts all the shadows. The shadow map is 4096 pixels wide on PC and 2048 on headsets and phones. A thin haze makes far trees pale, which tells your eyes how deep the forest is.</p>
+<h2>Textures made from code</h2>
+<p>There are no photos in the game. The rock, bark, moss, sand and leaves were drawn by <code>tools/textures.js</code>, using the same noise as the hills, then saved as WebP images. For bark, noise is stretched upwards so it forms long ridges. For leaf litter, 850 small leaves are stamped on top of each other.</p>
+<p>The game only loads the finished images. Making them on the player's device would work too, but it would take much longer than downloading 2.4 MB.</p>
+<p>Each surface has a colour image and a <em>normal map</em>, which tells the light which way every tiny bump faces. Roughness is hidden in the colour image's transparency channel, so it needs no third file.</p>
+<h2>Ground that blends</h2>
+<p>The ground is one mesh with three textures: rock, moss and dead leaves. Two numbers stored at every point say how much of each to show. Steep places get rock, and the ground close to trees gets leaves:</p>
+<pre data-js="world.js" data-a="blend[i * 2] = 1 - smooth(0.6, 0.86, ny);" data-b="let near = 0;" data-plus="0"></pre>
+<p>A flat texture would stretch badly on a cliff. So the rock is projected from three sides, and the shader mixes them depending on which way the surface faces. That's <em>triplanar mapping</em>, and it's why the boulders have no seams.</p>
+<h2>Leaves and grass</h2>
+<p>A leaf cluster is a flat card with a picture of leaves on it. Thousands of them float around the branch ends and are all drawn in one go. Two tricks stop them from looking like paper:</p>
+<ul>
+<li>The light treats each card as if it were part of a round bush, so the whole treetop is shaded like one soft shape.</li>
+<li>Cards glow a little when the sun is behind them, since real leaves let light through.</li>
+</ul>
+<p>Grass is drawn the same way, up to 95,000 tufts on PC and 17,000 on headsets and phones. Patches further away show fewer tufts:</p>
+<pre data-js="world.js" data-a="for (const m of grassMeshes) { const d" data-b="for (const m of grassMeshes) { const d" data-plus="0"></pre>
+<p>Wind isn't a simulation. The graphics card moves the tips with a couple of sine waves that depend on where the plant stands, and that costs next to nothing.</p>
+<h2>Extra polish on PC</h2>
+<p>On a PC the picture gets one more pass with a faint bloom around bright spots. Headsets skip it. More on that in <a href="device-pc.html">the PC version</a>.</p>
+</main>
+</body>
+</html>

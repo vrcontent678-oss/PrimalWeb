@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The game modes | PrimalWeb Course</title>
+<meta name="description" content="Casual, Infection and Floor is Lava, and who decides what happens.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>The game modes</h1>
+<p class="lead">All three modes run on the same few lines of state. What changes is who gets added to one list.</p>
+<h2>The state of a round</h2>
+<pre data-js="game.js" data-a="state() { return" data-b="state() { return" data-plus="0"></pre>
+<p><code>it</code> is a list of player numbers. In Infection, those are the infected. In Floor is Lava, they're the ones who got burned. Whenever it changes, the host sends the whole state to everyone. If someone joins in the middle of a round, they get the same message and they're up to date.</p>
+<h2>The referee</h2>
+<p>The host's browser checks twice a second whether something has to happen:</p>
+<pre data-js="game.js" data-a="referee() {" data-b="if (this.mode !== this.rule) return this.begin(ids);" data-plus="0"></pre>
+<p>Casual never starts a round. Infection waits for two gorillas and Floor is Lava for one. After a round there's a six second break.</p>
+<p>It runs on a timer. At first it ran in the drawing loop, and browsers stop drawing a tab when you switch away. If the host did that, the round froze for everyone.</p>
+<h2>Infection</h2>
+<p>One random gorilla starts infected, and not the same one twice in a row. Your own game checks whether your hands are within 42 cm of someone's head or chest, then tells the host. The host decides:</p>
+<pre data-js="game.js" data-a="judge(from, to) {" data-b="const it = [...this.it, to]" data-plus="0"></pre>
+<p>It makes sure the catcher is infected, the other one isn't, and they're within 3.5 metres. That's a lot more than an arm's length, on purpose. Both have moved by the time the message gets there, and a catch that looked right to you should count.</p>
+<h2>Floor is Lava</h2>
+<p>You get 12 seconds to climb. Then the lava rises for about 45 seconds, and the round ends after 60 or when one gorilla is left.</p>
+<p>The height of the lava is never sent. Everybody knows when the round began, so every device can work it out:</p>
+<pre data-js="game.js" data-a="const { from, to } = this.lava, k =" data-b="const { from, to } = this.lava, k =" data-plus="0"></pre>
+<p>If your hands or body go below it, your game tells the host you burned. You're out, but not stuck. For you the lava turns into solid ground, so you can run around on top until the next round. In the collision code, that's one extra flat floor.</p>
+<p>The lava itself is a disc with a shader. It draws cracked plates that drift slowly, and makes the cracks glow.</p>
+<h2>Changing the mode</h2>
+<p>You do it on the computer. In a private room only the host can, and it changes for all. In a public lobby you're moved to a lobby that plays the mode you picked, so you never spoil someone else's round.</p>
+<p><a href="modes.html">The practice lesson</a> has bots playing Infection, with the rules in under 40 lines.</p>
+</main>
+</body>
+</html>

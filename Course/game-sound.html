@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice and sound | PrimalWeb Course</title>
+<meta name="description" content="Voice chat that comes from the right place, and sounds made without files.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>Voice and sound</h1>
+<p class="lead">There isn't a single sound file in the game. Birds, waves, slaps and the lava alarm are all made by the browser while you play.</p>
+<h2>Voice chat</h2>
+<p>Voices go directly from one browser to another with WebRTC. Photon only helps the two sides find each other. The lower player number always starts the call, so both don't ring at once:</p>
+<pre data-js="voice.js" data-a="connect(id) { if" data-b="connect(id) { if" data-plus="0"></pre>
+<p>An incoming voice passes through a few steps before you hear it:</p>
+<pre data-js="voice.js" data-a="p.pan = new PannerNode" data-b="p.src.connect(p.meter)" data-plus="0"></pre>
+<p>The panner puts the voice at that gorilla's head, so you can hear somebody behind you. The meter measures loudness, which moves their jaw and marks them in the player list. Spectators have no body, so you hear them everywhere at a lower volume.</p>
+<p>The connection is ready before anyone turns a mic on. Turning it on slips your voice into the open call. You can read how that's done in <a href="voice.html">the voice lesson</a>.</p>
+<h2>Sounds from noise</h2>
+<p>When the game starts it makes two seconds of random numbers, which sound like a radio between stations. Filter that and shape the volume, and it turns into something you recognise:</p>
+<div class="scroll"><table><thead><tr><th>Sound</th><th>Recipe</th></tr></thead><tbody><tr><td>Slap on sand</td><td>Low noise with a short grainy crunch after it</td></tr><tr><td>Slap on wood</td><td>A click of noise and three low tones that fade fast</td></tr><tr><td>Water</td><td>Noise that drops in pitch, plus a few rising blips for the drops</td></tr><tr><td>Waves</td><td>Seconds of noise that swells, crashes and hisses out</td></tr><tr><td>Birds</td><td>A few quick high tones from a random direction</td></tr></tbody></table></div>
+<p>Here's the slap on wood:</p>
+<pre data-js="audio.js" data-a="if (on === &#x27;wood&#x27;)" data-b="if (on === &#x27;wood&#x27;)" data-plus="0"></pre>
+<p>Each map has a function that says what's at a given spot, and the harder you hit, the louder it gets. Pitch changes a little every time. Without that, running sounds like a machine.</p>
+<h2>Waves that don't loop</h2>
+<p>The beach has three stretches of shore, left, middle and right. Each one breaks in its own time, every 5 to 9 seconds, and you hear it from that direction. The first version was so loud that you couldn't hear people talk, so now the whole beach plays at about 40 percent.</p>
+<p>Browsers don't allow sound before you click something. That's why the audio starts when you press the button in the menu.</p>
+</main>
+</body>
+</html>

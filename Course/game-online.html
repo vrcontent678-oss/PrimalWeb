@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playing online | PrimalWeb Course</title>
+<meta name="description" content="Photon rooms, packed poses and smooth movement for other players.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>Playing online</h1>
+<p class="lead">GitHub Pages can't run a server, so players meet through Photon. The game sends small messages, and every device draws the other gorillas itself.</p>
+<h2>Which room you land in</h2>
+<p>If you leave the room code empty, you join a random public room with the same map and game mode, or a new one if there's no space. With a code, you get a hidden room by that name:</p>
+<pre data-js="net.js" data-a="const r = room ? await" data-b="const r = room ? await" data-plus="0"></pre>
+<p>Each map is its own room, so a code gets the map added to it. That way you and your friends can go through a tunnel one after another and still find each other.</p>
+<h2>Seven kinds of message</h2>
+<pre data-js="net.js" data-a="export const EV =" data-b="export const EV =" data-plus="0"></pre>
+<div class="scroll"><table><thead><tr><th>Message</th><th>Sent when</th></tr></thead><tbody><tr><td>HELLO</td><td>Someone joins or changes their name or colour</td></tr><tr><td>POSE</td><td>10 to 20 times a second while playing</td></tr><tr><td>GAME</td><td>The round changes</td></tr><tr><td>TAG, BURN</td><td>You caught someone, or touched the lava</td></tr><tr><td>TAP</td><td>Your hand slaps something, so others hear it</td></tr><tr><td>SIGNAL</td><td>Voice chat is being set up</td></tr></tbody></table></div>
+<h2>A gorilla in 42 bytes</h2>
+<p>A pose is your head and two hands, each with a position and a rotation: 21 numbers. As JSON that would be a few hundred characters. The game multiplies each number and stores it as a whole number in two bytes:</p>
+<pre data-js="game.js" data-a="export function packPose(p)" data-b="return new Uint8Array" data-plus="1"></pre>
+<p>Positions are multiplied by 200, so they're accurate to half a centimetre. The receiver divides them again. Anything that isn't exactly 42 bytes is ignored.</p>
+<p>Photon limits how many messages a room can send, so the rate goes down as the room fills up: 20 a second for up to four gorillas, 14 for up to seven, then 10.</p>
+<h2>Drawing others a moment late</h2>
+<p>Messages don't arrive evenly. If a gorilla jumped to the newest position each time, it would stutter. The game keeps the last 12 poses with the time they arrived, and draws everyone slightly in the past. Then there's nearly always a pose on both sides of the moment being drawn, and it can blend between them:</p>
+<pre data-js="game.js" data-a="const s = p.snaps, gap =" data-b="const b = s[i], a =" data-plus="0"></pre>
+<p>How far in the past depends on how often messages come in, and it's never more than 0.3 seconds. If two poses are over 4 metres apart, that was a respawn, so it jumps.</p>
+<h2>Who decides?</h2>
+<p>One player in the room is the host and runs the rules. See <a href="game-modes.html">the game modes</a>.</p>
+<h2>When the connection drops</h2>
+<p>The game waits 2 seconds and tries again, then 4, then 8, up to 30. Waiting longer each time keeps everyone from hitting the server at once after an outage.</p>
+<p>For testing there's a second network that only links tabs in one browser. It has the same functions as the Photon one, so nothing else in the game had to change.</p>
+</main>
+</body>
+</html>

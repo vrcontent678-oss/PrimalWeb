@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the movement works | PrimalWeb Course</title>
+<meta name="description" content="The real locomotion code, step by step.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>How the movement works</h1>
+<p class="lead">You move by pushing on the world with your hands. <code>js/locomotion.js</code> does that in about 150 lines, and it's the part of the game that had to feel right before anything else mattered.</p>
+<p>If the idea is new to you, <a href="movement.html">the small version</a> explains it slowly. This page is about what the real one does.</p>
+<figure class="demo" data-game="?sim&amp;local">The robot feeds fake hand positions into the same code a headset uses.</figure>
+<h2>What counts as touching</h2>
+<p>Collision uses the real triangles of the map. A search tree (BVH) makes it quick to find the closest one. On top of it sits the function that everything else uses, <code>sphereCast</code>: slide a ball along a line and tell me where it stops.</p>
+<pre data-js="collision.js" data-a="for (let i = 0; i &lt; 40; i++)" data-b="if (t &gt;= len)" data-plus="1"></pre>
+<p>It asks how far away the nearest surface is, moves exactly that far, and asks again. It can never jump through something, because it never moves further than the empty space around it.</p>
+<h2>Step 1: move the hands</h2>
+<p>Each hand is a ball with a radius of 5 cm. The game slides it from where it was to where your controller is now:</p>
+<pre data-js="locomotion.js" data-a="const target = this.handTarget(h, v()), final = v();" data-b="const both =" data-plus="0"></pre>
+<p>If something's in the way, <code>push</code> is the gap between the spot the hand holds on to and where your real hand went. While you hold on, your falling speed is set to zero, so you hang there.</p>
+<p>With two hands on something, the pushes are averaged.</p>
+<h2>Step 2: move the body</h2>
+<p>The body moves by <code>push</code>. Before that, the head is checked with its own ball so you can't shove your face into a rock, not even by leaning forward in your room.</p>
+<h2>Step 3: work out the launch</h2>
+<p>There's no jump button. The game remembers how fast you've been moving for the last tenth of a second. As long as you're pushing, your speed becomes that average, a bit stronger, up to a limit:</p>
+<pre data-js="locomotion.js" data-a="if (L.touching || R.touching) {" data-b="this.velocity.copy(b)" data-plus="0"></pre>
+<p>Let go and you fly off with it. Infected players get slightly higher numbers, so they can catch up.</p>
+<h2>Step 4: fall and slide</h2>
+<p>Gravity pulls, and the body slides along whatever it hits. The body is two balls: a small one for the head and a bigger one below it. Without this line you'd creep downhill while standing still, because gravity never stops pulling:</p>
+<pre data-js="locomotion.js" data-a="sit still on gentle slopes" data-b="sit still on gentle slopes" data-plus="0"></pre>
+<h2>Letting go</h2>
+<p>Sometimes a hand gets left behind, say on the other side of a branch. If it's more than a metre from your real hand and nothing is in between, it jumps back to you.</p>
+<h2>The settings</h2>
+<pre data-js="config.js" data-a="movement: {" data-b="velocityLimit" data-plus="1"></pre>
+<p>Try changing them. Download the repository, run it on <a href="setup.html">a local server</a>, and open it with <code>?sim</code>. You'll see the difference before you put a headset on.</p>
+</main>
+</body>
+</html>

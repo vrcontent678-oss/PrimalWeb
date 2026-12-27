@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The mobile version | PrimalWeb Course</title>
+<meta name="description" content="Touch controls, lighter graphics and what phones can and can not do.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>The mobile version</h1>
+<p class="lead">On a phone or tablet you're a spectator. You fly with your thumbs, talk to people and film them.</p>
+<figure class="demo" data-game="?sim&amp;local&amp;device=mobile">The phone version. On a PC you can drag with the mouse, one side at a time.</figure>
+<h2>Controls</h2>
+<div class="scroll"><table><thead><tr><th>Touch</th><th>What it does</th></tr></thead><tbody><tr><td>Left side</td><td>Move. The stick appears under your thumb</td></tr><tr><td>Right side</td><td>Look around</td></tr><tr><td>Arrows</td><td>Up and down</td></tr><tr><td>Tap the computer</td><td>Press its keys</td></tr><tr><td>Camera</td><td>Modes, photos and video</td></tr><tr><td>Two fingers</td><td>Bring the menu back after hiding it</td></tr></tbody></table></div>
+<h2>Why you can't swing</h2>
+<p>The movement needs two hands tracked in space, and a touch screen can't give you that. Some Android phones do say they support VR, but that's for cardboard viewers without hand controllers. The game ignores it and gives them the camera.</p>
+<h2>Two thumbs at once</h2>
+<p>Each finger has its own number. The first one on the left part of the screen becomes the stick, and another becomes the view. Since both numbers are remembered, they don't get mixed up:</p>
+<pre data-js="spectator.js" data-a="if (e.clientX &lt; innerWidth * 0.45 &amp;&amp; move === null)" data-b="else if (look === null)" data-plus="0"></pre>
+<p>The stick has no fixed place. It moves to where your thumb lands, so you don't have to look for it. The knob can go 52 pixels from the middle, and that distance becomes your speed:</p>
+<pre data-js="spectator.js" data-a="let x = e.clientX - ox" data-b="this.stick.x = x / R" data-plus="0"></pre>
+<p>After that, a phone uses the same flying code as a PC. Only the input is different.</p>
+<h2>Lighter graphics</h2>
+<p>Phones get the same settings as headsets: fewer grass tufts, smaller shadows and simpler fur. Very sharp screens are also held back. A phone may have three real pixels for each one on the page, and drawing them all would make it hot and slow:</p>
+<pre data-js="main.js" data-a="renderer.setPixelRatio(Math.min(devicePixelRatio" data-b="renderer.setPixelRatio(Math.min(devicePixelRatio" data-plus="0"></pre>
+<h2>Small screen details</h2>
+<ul>
+<li>Pinch zoom is turned off, or two thumbs would zoom the page.</li>
+<li>The menu stays clear of the notch and rounded corners.</li>
+<li>The microphone needs <code>https</code> and your permission, like in any other app.</li>
+</ul>
+<h2>Read next</h2>
+<p><a href="game-camera.html">The camera mod</a> works on phones too. <a href="spectator.html">The spectator camera</a> shows you how to build one.</p>
+</main>
+</body>
+</html>

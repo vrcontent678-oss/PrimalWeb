@@ -3,31 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PrimalWeb Course</title>
-<meta name="description" content="A course on building a gorilla movement VR game that runs in the browser.">
-<link rel="stylesheet" href="course.css?v=1">
+<title>How PrimalWeb is built</title>
+<meta name="description" content="A look inside PrimalWeb: how every part of the game is made, with its real code.">
+<link rel="stylesheet" href="course.css?v=2">
 </head>
 <body>
-<script src="course.js?v=1"></script>
+<script src="course.js?v=2"></script>
 <main id="content">
-<h1>Learn how PrimalWeb is made</h1>
-<p class="lead">PrimalWeb is a VR game that opens like any other web page. This course takes it apart and shows you how to build your own, from an empty folder to a game your friends can join.</p>
-<p>There are no installs and no game engine. You write plain JavaScript, and the browser does the rest. Every lesson has a small example you can run on the page, then open and change.</p>
-<figure class="demo" data-demo="movement">This is where the first half of the course ends up: a body that moves only by pushing with its hands.</figure>
-<h2>What you should know first</h2>
-<p>You should be comfortable with basic JavaScript: variables, functions, arrays, <code>if</code> and <code>for</code>. If <code>players.filter((p) =&gt; p.alive)</code> makes sense to you, you're ready. You don't need any 3D or VR experience, and the little maths there is gets explained when it shows up.</p>
-<h2>What you need</h2>
+<h1>How PrimalWeb is built</h1>
+<p class="lead">PrimalWeb is a gorilla game that runs in a web page. These pages open it up and go through how each part works, using the code the game is running right now.</p>
+<figure class="demo" data-game="?sim&amp;local">This is the real game, offline, with a robot playing. Click it to look around and use WASD to fly.</figure>
+<h2>What it's made of</h2>
+<p>There is no game engine. The game is 20 JavaScript files that the browser loads straight from GitHub Pages, about 2.4 MB of textures, and one HTML page. Three libraries do the jobs that would take months to write yourself:</p>
+<div class="scroll"><table><thead><tr><th>Library</th><th>What it does here</th></tr></thead><tbody><tr><td>three.js</td><td>Draws everything and talks to the headset</td></tr><tr><td>three-mesh-bvh</td><td>Finds the closest piece of the map to a hand or body, fast</td></tr><tr><td>Photon Realtime</td><td>Puts players in rooms and passes their messages</td></tr></tbody></table></div>
+<p>The rest is the game's own code: the maps, the gorilla, the movement, the sounds, the camera, the computer and the rules.</p>
+<h2>Where to start</h2>
 <ul>
-<li>A computer with Chrome or Edge, and a text editor. VS Code is a good free one.</li>
-<li>Python or Node, only to run a small local web server.</li>
-<li>A VR headset with a browser that supports WebXR, such as a Meta Quest. You can do most of the course without one.</li>
-<li>Free GitHub and Photon accounts, but not until the later lessons.</li>
+<li>To understand the whole thing, begin with <a href="game-tour.html">the tour</a> and keep pressing Next.</li>
+<li>If you came for one device, go to <a href="device-pc.html">PC</a>, <a href="device-vr.html">VR</a> or <a href="device-mobile.html">mobile</a>.</li>
+<li>If the real code is a lot at once, <a href="setup.html">build a small version first</a>. Those lessons start from an empty folder.</li>
 </ul>
-<h2>How to use the lessons</h2>
-<p>Go in order the first time. Each example is one HTML file with everything inside, so you can save it, break it and fix it without touching anything else. The grey boxes in a lesson show pieces of that file. To see the whole thing, open the example in its own tab and view the page source.</p>
-<p>Most lessons end with something to try. Do at least one of them. You'll remember a lot more from changing a number and watching the gorilla fly into a tree than from reading about it.</p>
-<h2>How the real game compares</h2>
-<p>The examples are cut down so you can read them in one sitting. The full game uses the same ideas with more care around the edges, and its code is in the <a href="https://github.com/vrcontent678-oss/PrimalWeb/tree/main/js">js folder on GitHub</a>. When a lesson matches a file there, it says so.</p>
+<h2>Reading the code boxes</h2>
+<p>A box with a file name and line numbers comes from the game itself. Click the name to see it on GitHub with everything around it. The game's code is written tightly, so a line can do several things. Read the text first, then look for the part it describes.</p>
+<p>You should know basic JavaScript. You don't need to have made a 3D game before.</p>
 </main>
 </body>
 </html>

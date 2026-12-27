@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The computer and its buttons | PrimalWeb Course</title>
+<meta name="description" content="The in-game keyboard, finger presses and the bugs that made it hard to use.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>The computer and its buttons</h1>
+<p class="lead">You change your name, colour, game mode and room on a computer next to the spawn. Making it work was simple. Making it possible to press was the hard part.</p>
+<h2>Two pictures</h2>
+<p>The screen and the keyboard are each one flat shape with a canvas drawn on it. When something changes, the game redraws the canvas. Every key is one entry in a list with a position and a width, and the same list is used for drawing and for pressing. They can't get out of step.</p>
+<pre data-js="computer.js" data-a="[&#x27;1234567890&#x27;" data-b="[&#x27;1234567890&#x27;" data-plus="0"></pre>
+<h2>From finger to key</h2>
+<p><code>js/touch.js</code> handles presses for the computer and for the camera tablet. It follows four points on each hand:</p>
+<pre data-js="touch.js" data-a="const POINTS =" data-b="const POINTS =" data-plus="0"></pre>
+<p>Those are the tips of the two fingers, the thumb and the palm, taken from where the hand model is drawn. For every frame:</p>
+<ol>
+<li>Turn the points into the panel's own coordinates, so tilt doesn't matter.</li>
+<li>Pick the one that's pointing, unless another is clearly deeper.</li>
+<li>Light up the key below it, brighter as you get closer.</li>
+<li>Press when it comes within 1.2 cm, once. It has to move back 3 cm before it can press again.</li>
+</ol>
+<pre data-js="touch.js" data-a="if ((s.armed &amp;&amp; depth &lt;= PRESS)" data-b="if ((s.armed &amp;&amp; depth &lt;= PRESS)" data-plus="0"></pre>
+<p>The trigger works as well, for anyone who'd rather point than poke. A very fast jab is handled by working out where the finger crossed the surface between two frames.</p>
+<h2>What was wrong at first</h2>
+<p>The first version passed its tests and was close to unusable in a headset. Four things were off:</p>
+<ul>
+<li>The point being checked was 4 cm behind the fingertip you could see.</li>
+<li>The keyboard was solid, so your hand stopped before it reached the keys and pushed your body back.</li>
+<li>It stood at eye level. A gorilla's eyes are 57 cm up.</li>
+<li>Closing your fist near the tablet grabbed it, when you only wanted to press.</li>
+</ul>
+<p>So now the points match the drawn fingers, the keyboard has no collision, it's low and tilted towards you, and a hand over the buttons can't grab. You can still see the second fix in the code. The shapes list is cut with <code>slice(1)</code>, which leaves the keyboard out.</p>
+<h2>Without a headset</h2>
+<p>On PC a click shoots a ray from the camera to the keyboard and presses the key it hits. On a phone, a tap does the same.</p>
+<p><a href="buttons.html">Buttons you can poke</a> is a six-key version to practise with.</p>
+</main>
+</body>
+</html>

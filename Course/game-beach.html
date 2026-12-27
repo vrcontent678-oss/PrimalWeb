@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The beach and the tunnels | PrimalWeb Course</title>
+<meta name="description" content="A second map, moving sea, and travelling between maps without a menu.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>The beach and the tunnels</h1>
+<p class="lead">The beach shares a lot with the forest. The interesting parts are the sea, and how you walk from one map into the other.</p>
+<figure class="demo" data-game="?sim&amp;local&amp;map=beach">The beach, with the robot running along it.</figure>
+<h2>Sharing code between maps</h2>
+<p><code>beach.js</code> borrows the sky, rocks, planks, grass and sign board from <code>world.js</code>. It gives them different settings: a lighter haze, sand in place of moss, and its own height function where one side slopes down into the water.</p>
+<p>Both maps hand the same set of things back to the game: a collision mesh, spawn points, a tunnel, how high the lava goes, and a function that says what a surface is made of. The rest of the game never asks which map it's on. A third map would only need to return those same things.</p>
+<h2>The sea</h2>
+<p>The water is a flat sheet whose points are moved by the graphics card. Every point knows how deep the water is there, and depth controls nearly everything:</p>
+<ul>
+<li>Waves are small in the shallows and bigger further out.</li>
+<li>Colour goes from clear turquoise to dark blue-green.</li>
+<li>Foam shows up where the depth is almost zero, so it follows the shoreline by itself.</li>
+</ul>
+<pre data-js="beach.js" data-a="float deep = smoothstep(.1, 2.5, depth);" data-b="vDepth = depth;" data-plus="0"></pre>
+<h2>Tunnels</h2>
+<p>There used to be a map picker in the menu. Now each map has a tunnel in its cliff, and going in loads the other one.</p>
+<p>The ground is only a height, so it can't have a hole in it. The game gets around that by cutting an open trench into the cliff, then putting a rock tube in the trench and covering it with boulders. This function cuts the trench:</p>
+<pre data-js="tunnel.js" data-a="carve(h, x, z)" data-b="carve(h, x, z)" data-plus="0"></pre>
+<p>It gets darker towards the middle and brighter at the far end, so you see daylight and want to walk to it. The daylight is a glowing disc in front of a wall.</p>
+<h2>Swapping the map</h2>
+<p>When your head gets near the end, <code>inside</code> becomes true and <code>travel</code> takes over:</p>
+<pre data-js="main.js" data-a="async function travel(" data-b="finally { moving = false; veil = 0; }" data-plus="1"></pre>
+<ol>
+<li>The view fades to black. <code>veil</code> controls that.</li>
+<li>You leave the Photon room, since each map has its own lobby.</li>
+<li>The new map is built, then the old one is removed and its memory is given back.</li>
+<li>You're placed in the matching tunnel, facing out.</li>
+<li>The view comes back and you join a lobby there.</li>
+</ol>
+<p>Forgetting to free the old map is an easy mistake. The graphics card doesn't clean up by itself, and after a few trips a headset would run out of memory.</p>
+</main>
+</body>
+</html>

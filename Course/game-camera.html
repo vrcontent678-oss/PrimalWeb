@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The camera mod | PrimalWeb Course</title>
+<meta name="description" content="Eight camera modes, smoothing, photos, video and the VR tablet.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>The camera mod</h1>
+<p class="lead">The camera mod is for filming. It has eight modes, but only one piece of code moves the camera.</p>
+<figure class="demo" data-game="?sim&amp;local">Keys 1 to 8 change the mode. T opens the camera menu.</figure>
+<h2>Every mode answers one question</h2>
+<p>Where should the camera be, and which way should it look? Each mode fills in a position <code>p</code> and a rotation <code>q</code>. After that, the same few lines glide the real camera towards them:</p>
+<pre data-js="camera.js" data-a="this.pos.lerp(p, k); this.quat.slerp(q, k);" data-b="this.pos.lerp(p, k); this.quat.slerp(q, k);" data-plus="0"></pre>
+<p><code>k</code> comes from the smoothing slider. Because the smoothing is shared, a new mode only has to say where it wants to be. Top down, for example, is one line:</p>
+<pre data-js="camera.js" data-a="else if (s.mode === &#x27;top&#x27;)" data-b="else if (s.mode === &#x27;top&#x27;)" data-plus="0"></pre>
+<p>Third person, selfie and orbit are the same mode with a different angle. Selfie is third person turned halfway round, and orbit keeps adding to the angle.</p>
+<h2>Staying out of trees</h2>
+<p>With the walls option on, the game slides a small ball from the gorilla's head to the camera's spot and stops where it hits something. It's the same <code>sphereCast</code> the hands use.</p>
+<h2>Paths</h2>
+<p>Fly somewhere, press K, fly on, press K again. Path mode draws a smooth curve through your points and moves along it, blending the view direction and zoom.</p>
+<h2>Photos and video</h2>
+<p>A photo saves the canvas as a PNG. Video uses the browser's own <code>MediaRecorder</code> on the canvas, so it needs no extra library. Clips are silent.</p>
+<pre data-js="camera.js" data-a="const r = this.rec = new MediaRecorder" data-b="r.ondataavailable" data-plus="0"></pre>
+<h2>The tablet in VR</h2>
+<p>In a headset, Y opens a tablet with a live picture. The game draws the scene a second time from the tablet's camera onto its screen. On a headset that only happens every third frame, and only while the tablet is open, because drawing the forest twice is expensive.</p>
+<p>When you grab it, the game remembers how it sat relative to your hand and keeps that offset until you let go. Then it stays in the air where you left it, like a tripod.</p>
+</main>
+</body>
+</html>

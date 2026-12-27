@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building the forest | PrimalWeb Course</title>
+<meta name="description" content="How the terrain, trees, rocks and platforms are made from code.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>Building the forest</h1>
+<p class="lead">Nobody placed the forest by hand. It's grown by <code>js/world.js</code> each time you load the page, and it comes out exactly the same for everyone.</p>
+<figure class="demo" data-game="?sim&amp;local">Fly around and look at the shapes. Every one of them is made by the code on this page.</figure>
+<h2>Random, but the same for everyone</h2>
+<p>If the trees were in different places for each player, your friend would be climbing thin air. So the map doesn't use <code>Math.random</code> for where things go. It uses a random generator with a starting number, called a seed. The same seed gives the same list of numbers on every device.</p>
+<pre data-js="util.js" data-a="export function rng(seed)" data-b="};" data-plus="1"></pre>
+<p>The forest uses seed 1234. Change it and you get a new forest.</p>
+<h2>The ground</h2>
+<p>One function answers "how high is the ground here?" It stacks up a few layers:</p>
+<pre data-js="world.js" data-a="function rawGround(x, z)" data-b="return h;" data-plus="1"></pre>
+<ul>
+<li><code>fbm</code> is layered noise. The first one makes hills 20 metres wide, the second makes small bumps.</li>
+<li>The next line lifts the middle a little, where the giant tree stands.</li>
+<li>Then the ground is flattened and dug out for the pond.</li>
+<li>The <code>rim</code> lines raise the cliffs about 50 metres out. Noise moves the edge in and out so it isn't a perfect circle.</li>
+</ul>
+<h2>The trees</h2>
+<p>There's one giant tree in the middle. For the rest, the game picks a random spot and throws it away if it's too close to another tree, the pond or the spawn. After that a second ring goes on top of the cliffs, only for looks.</p>
+<pre data-js="world.js" data-a="const place = (count, r0, r1, gap, make)" data-b="place(opts.low ? 34 : 60" data-plus="0"></pre>
+<p>A trunk is a list of points going up with a slight bend, wrapped in a tube. This function sets how thick the tube is at each height and angle:</p>
+<pre data-js="world.js" data-a="const rad = (k, th) =&gt;" data-b="};" data-plus="0"></pre>
+<p>The <code>root</code> part makes it flare out near the ground, more in some directions than others, and that gives you roots. The two small sine waves make the trunk lumpy so there's something to look at when your face is right next to it. Branches are thinner tubes that spiral up the trunk.</p>
+<h2>Rocks</h2>
+<p>A rock starts as a ball. Nine random flat cuts are taken off it, then noise roughens what's left. Cutting makes it look like broken stone. Noise alone would give you a potato.</p>
+<pre data-js="world.js" data-a="cuts = Array.from({ length: 9 }" data-b="p.setXYZ(i, v.x, v.y * squash, v.z);" data-plus="0"></pre>
+<h2>Platforms and bridges</h2>
+<p>The six trees nearest the middle get a wooden platform, and bridges join them. A bridge is a row of planks along a line that sags in the middle, which is one sine curve. Planks differ slightly in length and shade.</p>
+<h2>What's solid</h2>
+<p>While it builds, the map keeps a list called <code>solids</code>. Ground, trunks, near branches, rocks and wood go in. Leaves, grass, ferns and the ropes on the bridges don't. At the end the list becomes one collision mesh, covered in <a href="game-movement.html">movement</a>.</p>
+<p>Want to make something like it? <a href="world.html">Hills and trees</a> does a small version in about 60 lines.</p>
+</main>
+</body>
+</html>

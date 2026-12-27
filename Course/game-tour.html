@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A tour of the game | PrimalWeb Course</title>
+<meta name="description" content="Which file does what, what happens when the page opens, and what one frame does.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>A tour of the game</h1>
+<p class="lead">Before the details, it helps to know where things live and in what order they happen.</p>
+<h2>The files</h2>
+<div class="scroll"><table><thead><tr><th>File in js/</th><th>Job</th></tr></thead><tbody><tr><td><code>main.js</code></td><td>Starts everything, the menu, the main loop</td></tr><tr><td><code>config.js</code></td><td>Settings: Photon ID, jump strength, round times</td></tr><tr><td><code>world.js</code>, <code>beach.js</code>, <code>tunnel.js</code></td><td>The two maps and the way between them</td></tr><tr><td><code>assets.js</code>, <code>util.js</code></td><td>Loading textures, and the random noise that shapes the land</td></tr><tr><td><code>avatar.js</code></td><td>The gorilla you see</td></tr><tr><td><code>locomotion.js</code>, <code>collision.js</code></td><td>Moving with your arms, and not falling through the floor</td></tr><tr><td><code>touch.js</code>, <code>computer.js</code></td><td>Poking buttons, and the computer by the spawn</td></tr><tr><td><code>spectator.js</code>, <code>camera.js</code></td><td>The free camera, the camera modes and the VR tablet</td></tr><tr><td><code>net.js</code>, <code>voice.js</code></td><td>Rooms, messages and voice chat</td></tr><tr><td><code>game.js</code>, <code>lava.js</code></td><td>Other players, the game modes and the lava</td></tr><tr><td><code>audio.js</code></td><td>Every sound</td></tr><tr><td><code>sim.js</code></td><td>The robot that plays in the demos on this site</td></tr></tbody></table></div>
+<h2>When the page opens</h2>
+<ol>
+<li><strong>Find out what you're on.</strong> Headset, PC or phone. That decides the graphics level and the controls.</li>
+<li><strong>Load the textures</strong>, once, for both maps.</li>
+<li><strong>Build the forest.</strong> No map file gets downloaded. Your device makes the hills, trees and rocks from code, which is what the loading messages are about.</li>
+<li><strong>Set up the systems</strong>: network, sound, voice, movement and camera.</li>
+<li><strong>Show the menu</strong> and wait. Nothing connects until you press a button.</li>
+</ol>
+<p>This is step one. A headset can usually be recognised by its browser. Android phones say they support VR because of old cardboard viewers, so they're checked separately.</p>
+<pre data-js="main.js" data-a="async function detect()" data-b="return phone ?" data-plus="1"></pre>
+<h2>One frame</h2>
+<p>Then the loop starts. It runs once for every picture, 60 to 120 times a second, and calls <code>advance</code>:</p>
+<pre data-js="main.js" data-a="renderer.setAnimationLoop((ms, frame)" data-b="advance(dt, t, frame);" data-plus="0"></pre>
+<p>In order, <code>advance</code> does this:</p>
+<ol>
+<li>Reads where your head and hands are.</li>
+<li>Moves your body from that.</li>
+<li>Sends your pose to the others and moves their gorillas.</li>
+<li>Places the camera.</li>
+<li>Checks if you're pressing something, standing in a tunnel or touching lava.</li>
+<li>Updates the wind, the water and the direction sounds come from.</li>
+</ol>
+<p>The order matters. Your body has to move before the camera is placed, or the picture would always be one frame behind you.</p>
+<p>Movement is the only step that runs more than once per frame. If a frame was slow, it's cut into pieces of at most 22 milliseconds so your hands can't skip through a branch:</p>
+<pre data-js="main.js" data-a="const n = Math.max(1, Math.ceil(dt / 0.022))" data-b="const n = Math.max(1, Math.ceil(dt / 0.022))" data-plus="0"></pre>
+<h2>Built-in test tools</h2>
+<p>Add these to the end of the game's address:</p>
+<div class="scroll"><table><thead><tr><th>Address</th><th>What happens</th></tr></thead><tbody><tr><td><code>?sim</code></td><td>A robot plays for you</td></tr><tr><td><code>?local</code></td><td>No Photon. Only tabs in your own browser see each other</td></tr><tr><td><code>?map=beach</code></td><td>Start at the beach</td></tr><tr><td><code>?device=mobile</code></td><td>Pretend to be a phone</td></tr></tbody></table></div>
+<p>Put them together with <code>&amp;</code>, like <code>?sim&amp;local</code>. Open that twice and two robots run around together.</p>
+</main>
+</body>
+</html>

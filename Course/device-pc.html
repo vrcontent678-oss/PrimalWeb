@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The PC version | PrimalWeb Course</title>
+<meta name="description" content="What a PC player gets: mouse and keyboard camera, better graphics and PC VR.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>The PC version</h1>
+<p class="lead">On a PC you fly a camera around the map, film other players and use the computer. If a headset is connected, you can play as a gorilla too.</p>
+<figure class="demo" data-game="?sim&amp;local&amp;device=pc">The PC version. Click to look around, Esc to get your mouse back.</figure>
+<h2>Controls</h2>
+<div class="scroll"><table><thead><tr><th>Key</th><th>What it does</th></tr></thead><tbody><tr><td>W A S D</td><td>Fly</td></tr><tr><td>Mouse</td><td>Look</td></tr><tr><td>E / Q</td><td>Up and down</td></tr><tr><td>Shift</td><td>Faster</td></tr><tr><td>Wheel</td><td>Change speed</td></tr><tr><td>F</td><td>Next player</td></tr><tr><td>1 to 8</td><td>Camera modes</td></tr><tr><td>T</td><td>Camera menu</td></tr><tr><td>P / R</td><td>Photo / record</td></tr><tr><td>H</td><td>Hide the menu</td></tr><tr><td>M</td><td>Mic</td></tr></tbody></table></div>
+<h2>How the flying works</h2>
+<p>A click locks the mouse to the page, so you can turn as far as you like without hitting the edge of the screen. The keys only set the speed you want. The real speed follows it, and that's what makes it float:</p>
+<pre data-js="spectator.js" data-a="this.velocity.lerp(dir.multiplyScalar" data-b="this.camera.position.addScaledVector" data-plus="0"></pre>
+<p>The view is smoothed in the same way, only much faster.</p>
+<h2>Better graphics</h2>
+<p>A PC gets the full version of everything:</p>
+<div class="scroll"><table><thead><tr><th></th><th>PC</th><th>Headset and phone</th></tr></thead><tbody><tr><td>Shadow map</td><td>4096</td><td>2048</td></tr><tr><td>Grass tufts placed</td><td>up to 95,000</td><td>up to 17,000</td></tr><tr><td>Fur layers on others</td><td>14</td><td>5</td></tr><tr><td>Bloom</td><td>yes</td><td>no</td></tr></tbody></table></div>
+<p>The picture is first drawn into a texture that can store very bright light, then gets a little bloom and its final colours:</p>
+<pre data-js="main.js" data-a="composer = new EffectComposer(renderer" data-b="composer.addPass(new RenderPass" data-plus="0"></pre>
+<h2>PC VR</h2>
+<p>If the browser finds a headset, for example through SteamVR, a <em>Play in VR</em> button appears. While you play, your monitor shows a third person view of your gorilla and not what your eyes see. It's steadier, so it's nicer for people watching or for recording.</p>
+<h2>Read next</h2>
+<p><a href="game-camera.html">The camera mod</a> covers all eight modes. To build the flying camera yourself, go to <a href="spectator.html">the spectator camera</a>.</p>
+</main>
+</body>
+</html>

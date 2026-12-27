@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The gorilla | PrimalWeb Course</title>
+<meta name="description" content="A body from three tracked points, with fur made of thin layers.">
+<link rel="stylesheet" href="course.css?v=2">
+</head>
+<body>
+<script src="course.js?v=2"></script>
+<main id="content">
+<h1>The gorilla</h1>
+<p class="lead">A headset tells the game where your head and two hands are. That's all it knows. The shoulders, elbows and chest you see are worked out by <code>js/avatar.js</code>.</p>
+<figure class="demo" data-game="?sim&amp;local">Press 3 to follow the robot, or 5 to circle it, and watch the elbows.</figure>
+<h2>The parts</h2>
+<p>There's no 3D model file. The torso, head and face are squashed balls joined together, and the arms are tubes that bulge in the middle like muscle. Hands have two thick fingers and a thumb.</p>
+<pre data-js="avatar.js" data-a="torso: mergeGeometries([" data-b="torso: mergeGeometries([" data-plus="0"></pre>
+<h2>Finding the elbow</h2>
+<p>The game knows the shoulder and the wrist, and how long both halves of the arm are. Those three lengths make a triangle, and school maths gives you its corner. This is called <em>inverse kinematics</em>.</p>
+<pre data-js="avatar.js" data-a="const dir = wrist.clone().sub(sh)" data-b="const el = sh.clone()" data-plus="0"></pre>
+<p>A triangle can still spin around the line from shoulder to wrist, so the elbow could end up anywhere on a circle. <code>pole</code> picks the spot: outwards, a little down and to the back, like a gorilla's.</p>
+<p>If you reach further than the arm is long, <code>scale</code> stretches it. A stretched arm looks better than a hand floating on its own.</p>
+<h2>Where the body faces</h2>
+<p>There's no tracker on your chest. The body turns to follow your head, with a short delay so quick glances don't spin it. If you look nearly straight up or down, it stops turning, because your view no longer says much about which way you're facing. The chest also leans towards your hands a bit.</p>
+<h2>Fur</h2>
+<p>Each furry part is drawn several times, every copy slightly larger than the last. On each layer the shader keeps only small dots and throws away everything else. The dots line up from layer to layer, and your eye reads them as hairs.</p>
+<pre data-js="avatar.js" data-a="vec3 cell = vBase * vec3(260." data-b="discard;" data-plus="0"></pre>
+<p>Hairs get thinner towards the outside and are darker near the skin. Gravity pulls the outer layers down a little. On PC, other players have 14 extra layers. On headsets and phones it's 5, which is hard to notice when somebody's swinging past.</p>
+<h2>Small things that make it alive</h2>
+<ul>
+<li>It blinks every 2 to 6 seconds.</li>
+<li>The jaw moves with the loudness of that player's voice.</li>
+<li>Infected gorillas turn black with glowing cracks. That's the same fur shader with one number faded from 0 to 1.</li>
+<li>You don't see your own head in VR, because you're inside it.</li>
+</ul>
+</main>
+</body>
+</html>
