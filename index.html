@@ -36,7 +36,24 @@
 
 <div id="hud" hidden>
   <section id="info"><strong id="mode"></strong><span id="status"></span><ul id="players"></ul></section>
-  <div id="actions"><button id="mic" data-state="off">Mic off</button><button id="vr-hud" hidden>Play in VR</button></div>
+  <div id="actions"><button id="cam" aria-expanded="false" aria-controls="cam-panel">Camera</button><button id="mic" data-state="off">Mic off</button><button id="vr-hud" hidden>Play in VR</button></div>
+  <section id="cam-panel" aria-label="Camera" hidden>
+    <div id="cam-modes"></div>
+    <label class="slide who"><span>Film</span><select id="cam-who"></select></label>
+    <label class="slide"><span>Zoom</span><input id="cam-fov" type="range" min="20" max="110" step="1"><output></output></label>
+    <label class="slide"><span>Distance</span><input id="cam-distance" type="range" min="0.6" max="15" step="0.1"><output></output></label>
+    <label class="slide"><span>Height</span><input id="cam-height" type="range" min="-2" max="5" step="0.05"><output></output></label>
+    <label class="slide"><span>Side</span><input id="cam-side" type="range" min="-2" max="2" step="0.05"><output></output></label>
+    <label class="slide"><span>Smoothing</span><input id="cam-smooth" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="slide"><span>Tilt</span><input id="cam-roll" type="range" min="-90" max="90" step="1"><output></output></label>
+    <label class="slide"><span>Spin</span><input id="cam-spin" type="range" min="-90" max="90" step="1"><output></output></label>
+    <label class="slide"><span>Length</span><input id="cam-duration" type="range" min="2" max="60" step="1"><output></output></label>
+    <label class="check"><input id="cam-walls" type="checkbox"> Don't go through walls</label>
+    <label class="check"><input id="cam-level" type="checkbox"> Keep the horizon level</label>
+    <label class="check"><input id="cam-loop" type="checkbox"> Loop the path</label>
+    <div class="pair"><button id="cam-point">Add path point (0)</button><button id="cam-clear" hidden>Clear path</button></div>
+    <div class="pair"><button id="cam-photo">Photo</button><button id="cam-record">Record</button><button id="cam-hide">Hide menu</button></div>
+  </section>
   <p id="controls"></p>
   <div id="stick"><i id="knob"></i></div>
   <div id="lift"><button id="up" aria-label="Fly up">▲</button><button id="down" aria-label="Fly down">▼</button></div>

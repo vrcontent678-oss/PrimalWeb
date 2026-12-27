@@ -46,3 +46,14 @@ button.primary:hover { background: #d9ea92; }
 #toast.on { opacity: 1; translate: -50% 0; } #toast.bad { border-color: var(--hot); }
 @media (prefers-reduced-motion: reduce) { #toast, #loading { transition: none; } }
 @media (max-height: 560px) { #menu { padding: 16px 20px; } h1 { font-size: 30px; } #menu p { margin: 6px 0 10px; } }
+#cam-panel { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 70px; width: min(330px, calc(100vw - 32px)); max-height: calc(100dvh - 130px); overflow: auto; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; pointer-events: auto; text-shadow: none; }
+#cam-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+#cam-panel button { min-height: 40px; padding: 0 10px; font-size: 14px; }
+#cam-modes [aria-pressed=true] { color: #1b230f; background: var(--go); }
+.slide { display: grid; grid-template-columns: 78px 1fr 54px; align-items: center; gap: 8px; font-size: 14px; }
+.slide input[type=range] { min-height: 34px; } .slide output { text-align: right; font-variant-numeric: tabular-nums; }
+.slide select { grid-column: 2 / -1; min-height: 40px; min-width: 0; padding: 0 8px; font: inherit; color: var(--ink); background: #20291a; border: 1px solid var(--line); border-radius: 8px; }
+#cam-panel .check { min-height: 38px; font-size: 14px; }
+.pair { display: flex; gap: 6px; margin-top: 8px; } .pair button { flex: 1; }
+#hud.clean > * { visibility: hidden; }
+[data-device=mobile] #cam-panel { max-height: 46dvh; }

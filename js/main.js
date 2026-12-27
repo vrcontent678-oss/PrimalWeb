@@ -9,6 +9,7 @@ import { buildWorld, WORLD_RADIUS } from './world.js';
 import { Locomotion } from './locomotion.js';
 import { Avatar, avatarTime } from './avatar.js';
 import { Spectator } from './spectator.js';
+import { CameraMod, Recorder, Tablet, MODES, download } from './camera.js';
 import { PhotonNet, LocalNet, EV } from './net.js';
 import { Voice } from './voice.js';
 import { Sound } from './audio.js';
@@ -41,6 +42,7 @@ async function start() {
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 6000), rig = new THREE.Group();
   rig.add(camera); scene.add(rig);
+  const shot = camera.clone(); scene.add(shot); // what the page shows; `camera` belongs to the headset
   const step = async (t) => { $('loading-text').textContent = t; await new Promise((r) => setTimeout(r, 20)); };
   await step('Loading textures');
   const T = await loadTextures(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
@@ -52,11 +54,11 @@ async function start() {
   if (!low) {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
     composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
-    composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.6, 1.6)); composer.addPass(new OutputPass());
+    composer.addPass(new RenderPass(scene, shot)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.12, 0.6, 1.6)); composer.addPass(new OutputPass());
   }
   addEventListener('resize', () => {
-    if (renderer.xr.isPresenting) return;
-    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer?.setSize(innerWidth, innerHeight);
+    shot.aspect = innerWidth / innerHeight; shot.updateProjectionMatrix();
+    if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight); composer?.setSize(innerWidth, innerHeight);
   });
   renderer.setSize(innerWidth, innerHeight);
 
@@ -64,7 +66,7 @@ async function start() {
   const local = params.has('local'), online = !!CONFIG.photonAppId.trim() && !local;
   const net = online ? new PhotonNet() : new LocalNet(), sound = new Sound(), voice = new Voice(net, sound);
   const game = new Game({ scene, net, voice, sound, shells: low ? 5 : 14 });
-  const loco = new Locomotion(world.collision), spectator = new Spectator(camera, $('view'), device.kind === 'mobile', { stick: $('stick'), knob: $('knob'), up: $('up'), down: $('down') });
+  const loco = new Locomotion(world.collision), spectator = new Spectator(shot, $('view'), device.kind === 'mobile', { stick: $('stick'), knob: $('knob'), up: $('up'), down: $('down') });
   const sim = params.has('sim') ? new SimPlayer(loco) : null;
   let self = null, session = null, joined = false, room = '', status = '';
 
@@ -78,7 +80,7 @@ async function start() {
   $('watch').classList.toggle('primary', !device.vr);
   $('mode-note').textContent = { headset: device.vr ? 'Headset detected.' : 'This headset browser does not offer VR here. VR needs an https:// page.', mobile: 'Phone or tablet detected. You will fly a spectator camera; swinging needs a VR headset.', pc: device.vr ? 'PC with a VR headset detected.' : 'PC detected. You will fly a spectator camera; swinging needs a VR headset.' }[device.kind];
   $('net-note').hidden = online;
-  $('controls').textContent = device.kind === 'mobile' ? 'Left thumb moves, right thumb looks' : 'WASD move · mouse look · E / Q up and down · Shift faster · wheel changes speed · F next player · M mic · Esc frees the mouse';
+  $('controls').textContent = device.kind === 'mobile' ? 'Left thumb moves, right thumb looks' : 'WASD move · mouse look · E / Q up and down · Shift faster · wheel changes speed · F next player · 1-8 camera modes · T camera menu · M mic · Esc frees the mouse';
 
   const toast = (text, bad) => { const t = $('toast'); t.textContent = text; t.classList.toggle('bad', !!bad); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 4500); flash(text); };
   const refresh = () => {
@@ -119,15 +121,16 @@ async function start() {
     catch (e) { toast('Could not start VR: ' + e.message, true); return; }
     session = s; sound.resume();
     s.addEventListener('end', () => {
-      session = null; stopPlaying(); const p = loco.head.clone(); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.scale.setScalar(1);
+      session = null; stopPlaying(); const p = loco.head.clone(); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); if (tablet.open) tablet.toggle(); mod.setMode('free');
       spectator.place(p.clone().add(new THREE.Vector3(0, 1.2, 3)), p); spectator.enabled = true; world.grassDensity(1); dispatchEvent(new Event('resize'));
     });
-    spectator.enabled = false; world.grassDensity(low ? 1 : 0.4); camera.position.set(0, 0, 0);
+    spectator.enabled = !low; if (!low) { mod.target = net.id; mod.setMode('third'); mod.snap = true; } world.grassDensity(low ? 1 : 0.4); camera.position.set(0, 0, 0);
     await renderer.xr.setSession(s); fresh = true; beginPlaying(); join();
   }
   $('vr').addEventListener('click', enterVR); $('vr-hud').hidden = !device.vr; $('vr-hud').addEventListener('click', enterVR);
 
   const handQ = [new THREE.Quaternion(), new THREE.Quaternion()], headQ = new THREE.Quaternion(), rigQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+  const grips = [0, 1].map((i) => ({ pos: null, quat: null, grip: false, was: false, poke: false }));
   let fresh = false, snap = false; const pressed = {};
   function buzz(i, k, ms) { const side = i ? 'right' : 'left'; for (const src of session?.inputSources || []) if (src.handedness === side) src.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms); }
   loco.onTap = (i, p, k) => { sound.tap(p, k); buzz(i, 0.25 + k * 0.5, 35); net.send(EV.TAP, { h: i, k: Math.round(k * 100) / 100 }); };
@@ -144,9 +147,9 @@ async function start() {
         if (wrist) h.local.add(new THREE.Vector3(0, 0, -0.07).applyQuaternion(handQ[i])); // palm centre
         else handQ[i].multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0, i ? -1.3 : 1.3))); // fist angle to open palm
       }
-      const g = src.gamepad; if (!g || src.hand) continue;
+      const g = src.gamepad; grips[i].grip = !!g?.buttons[src.hand ? 0 : 1]?.pressed; if (!g || src.hand) continue;
       if (i === 1) { const x = g.axes[2] ?? 0; if (Math.abs(x) > 0.7 && !snap) { snap = true; loco.turn(-Math.sign(x) * Math.PI / 6); } else if (Math.abs(x) < 0.35) snap = false; }
-      for (const [b, act] of [[4, toggleMic], [5, spawn]]) { const k = i + ':' + b, on = !!g.buttons[b]?.pressed; if (on && !pressed[k]) act(); pressed[k] = on; }
+      for (const [b, act] of [[4, toggleMic], [5, i ? spawn : toggleTablet]]) { const k = i + ':' + b, on = !!g.buttons[b]?.pressed; if (on && !pressed[k]) act(); pressed[k] = on; }
     }
     return true;
   }
@@ -156,12 +159,76 @@ async function start() {
   const label = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.1), new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthTest: false, fog: false, toneMapped: false })); label.position.set(0, -0.16, -1); label.renderOrder = 99; label.visible = false; camera.add(label);
   function flash(text) { const g = fc.getContext('2d'); g.clearRect(0, 0, 1024, 128); g.font = '600 60px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = 'rgba(8,12,6,.85)'; g.strokeText(text, 512, 84, 1000); g.fillStyle = '#fff'; g.fillText(text, 512, 84, 1000); ft.needsUpdate = true; flash.until = performance.now() + 2500; }
 
-  let follow = 0;
-  spectator.onNext = () => {
-    const l = [...game.players.values()].filter((p) => p.avatar && p.snaps.length).map((p) => p.avatar.pose.head); if (self) l.push(loco.head);
-    if (!l.length) { toast('No gorillas in the room yet'); return; }
-    const p = l[follow++ % l.length]; spectator.place(p.clone().add(new THREE.Vector3(1.6, 0.9, 2.2)), p);
+  // ── camera mod ──
+  const mod = new CameraMod(shot, world.collision), recorder = new Recorder($('view'));
+  const subjects = () => { const l = [...game.players.values()].filter((p) => p.avatar && p.snaps.length).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, pose: p.avatar.pose })); if (self) l.unshift({ id: net.id, name: game.me.name + ' (you)', avatar: self, pose }); return l; };
+  const subject = () => { const l = subjects(); return l.find((p) => p.id === mod.target) || l[0]; };
+  function nextSubject() {
+    const l = subjects(); if (!l.length) { toast('No gorillas in the room yet'); return; }
+    const p = l[(l.findIndex((x) => x.id === mod.target) + 1) % l.length]; mod.target = p.id; mod.snap = true; drawPanel();
+    if (mod.s.mode === 'free' && !session) spectator.place(p.pose.head.clone().add(new THREE.Vector3(1.6, 0.9, 2.2)), p.pose.head);
+  }
+  let photoDue = false; const photo = () => { photoDue = true; };
+  const tablet = new Tablet(scene, mod, { name: () => subject()?.name || 'Nobody', next: nextSubject, photo });
+  function toggleTablet() { tablet.toggle(pose.head, pose.headQ); }
+  spectator.onNext = nextSubject; spectator.onLook = (x, y) => mod.drag(x, y); spectator.onWheel = (d) => mod.zoom(d);
+  const pickMode = (m) => {
+    if (m === 'path' && mod.points.length < 2) { toast('Add at least 2 path points first'); return; }
+    if (m === 'free' && mod.s.mode !== 'free') { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(shot.quaternion); spectator.place(shot.position.clone(), shot.position.clone().add(f)); }
+    mod.setMode(m);
   };
+  const record = () => { if (!recorder.supported) { toast('This browser cannot record video', true); return; } const on = recorder.toggle(() => { $('cam-record').textContent = 'Record'; toast('Clip saved'); }); if (on) { $('cam-record').textContent = 'Stop'; toast('Recording. Press R to stop'); } };
+  const addPoint = () => { mod.addPoint(); toast(`Path point ${mod.points.length} added`); };
+  const hideHud = () => { const h = $('hud').classList.toggle('clean'); if (h) toast(device.kind === 'mobile' ? 'Tap with two fingers to bring the menu back' : 'Press H to bring the menu back'); };
+  $('cam-modes').append(...MODES.map(([m, name], i) => { const b = document.createElement('button'); b.textContent = name; b.dataset.mode = m; b.title = 'Key ' + (i + 1); b.addEventListener('click', () => pickMode(m)); return b; }));
+  const sliders = { fov: '°', distance: ' m', height: ' m', side: ' m', smooth: '', roll: '°', spin: '°/s', duration: ' s' };
+  for (const k in sliders) $('cam-' + k).addEventListener('input', (e) => mod.set(k, Number(e.target.value)));
+  for (const k of ['level', 'walls', 'loop']) $('cam-' + k).addEventListener('change', (e) => mod.set(k, e.target.checked));
+  $('cam-who').addEventListener('change', (e) => { mod.target = Number(e.target.value); mod.snap = true; });
+  for (const [id, fn] of [['cam-photo', photo], ['cam-record', record], ['cam-point', addPoint], ['cam-clear', () => mod.clearPoints()], ['cam-hide', hideHud]]) $(id).addEventListener('click', fn);
+  const togglePanel = () => { $('cam-panel').hidden = !$('cam-panel').hidden; $('cam').setAttribute('aria-expanded', !$('cam-panel').hidden); if (!$('cam-panel').hidden) document.exitPointerLock?.(); drawPanel(); };
+  $('cam').addEventListener('click', togglePanel); $('cam-record').hidden = !recorder.supported;
+  function drawPanel() {
+    if ($('cam-panel').hidden) return; const m = mod.s.mode;
+    for (const b of $('cam-modes').children) b.setAttribute('aria-pressed', b.dataset.mode === m);
+    for (const k in sliders) { const el = $('cam-' + k); el.value = mod.s[k]; el.nextElementSibling.textContent = (k === 'smooth' ? Math.round(mod.s[k] * 100) + '%' : +mod.s[k].toFixed(1)) + sliders[k]; }
+    for (const k of ['level', 'walls', 'loop']) $('cam-' + k).checked = mod.s[k];
+    const show = { distance: ['third', 'selfie', 'orbit', 'top'], height: ['third', 'selfie', 'orbit'], side: ['third', 'selfie', 'orbit'], spin: ['orbit'], duration: ['path'], smooth: ['eyes', 'third', 'selfie', 'orbit', 'top', 'tripod'], walls: ['third', 'selfie', 'orbit'], level: ['eyes'], loop: ['path'], roll: ['free', 'eyes', 'third', 'selfie', 'orbit', 'top', 'tripod'] };
+    for (const k in show) $('cam-' + k).closest('label').hidden = !show[k].includes(m);
+    const l = subjects(), sel = $('cam-who'); if (document.activeElement !== sel) { sel.replaceChildren(...(l.length ? l : [{ id: 0, name: 'Nobody is playing yet' }]).map((p) => new Option(p.name, p.id))); sel.value = subject()?.id ?? 0; } sel.disabled = !l.length;
+    $('cam-point').textContent = `Add path point (${mod.points.length})`; $('cam-clear').hidden = !mod.points.length;
+  }
+  mod.onChange = drawPanel;
+  $('hud').addEventListener('click', (e) => { if (e.detail) e.target.closest('button, input')?.blur(); }); // give the keys back to the camera
+  addEventListener('keydown', (e) => {
+    if (!joined || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input:not([type=range],[type=checkbox]), select')) return;
+    const n = /^Digit([1-8])$/.exec(e.code); if (n) pickMode(MODES[n[1] - 1][0]);
+    ({ KeyT: togglePanel, KeyP: photo, KeyR: record, KeyK: addPoint, KeyH: hideHud })[e.code]?.();
+  });
+  $('view').addEventListener('touchstart', (e) => { if (e.touches.length === 2 && $('hud').classList.contains('clean')) hideHud(); }, { passive: true });
+
+  // the feed: what the shot camera sees while someone on this machine is in VR
+  const feed = new THREE.WebGLRenderTarget(low ? 640 : 1280, low ? 360 : 720, { type: THREE.HalfFloatType, samples: low ? 0 : 4 });
+  tablet.screen.material.map = feed.texture;
+  const mirror = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mirrorQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: feed.texture, depthTest: false })); mirror.add(mirrorQuad);
+  function savePhotoFromFeed() { // the page canvas is not the feed on a standalone headset, so read the feed back
+    const w = 1920, h = 1080, rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 }), out = new THREE.WebGLRenderTarget(w, h), prev = renderer.getRenderTarget(), px = new Uint8Array(w * h * 4);
+    const pass = new OutputPass(); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, shot);
+    pass.render(renderer, out, rt); renderer.readRenderTargetPixels(out, 0, 0, w, h, px); renderer.setRenderTarget(prev);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+    g.putImageData(img, 0, 0); c.toBlob((b) => download(b, 'png')); rt.dispose(); out.dispose(); pass.dispose(); toast('Photo saved to downloads');
+  }
+  function renderFeed() {
+    const prev = renderer.getRenderTarget(), hidden = [label, tablet.group].filter((o) => o.visible), headShown = self?.headGroup.visible, aspect = shot.aspect;
+    for (const o of hidden) o.visible = false; if (self) self.headGroup.visible = !(mod.s.mode === 'eyes' && subject()?.avatar === self);
+    renderer.xr.enabled = false; shot.aspect = 16 / 9; shot.updateProjectionMatrix();
+    renderer.setRenderTarget(feed); renderer.clear(); renderer.render(scene, shot);
+    if (photoDue) { photoDue = false; savePhotoFromFeed(); }
+    if (!low) { const a = innerWidth / innerHeight / (16 / 9); mirrorQuad.scale.set(Math.max(1, 1 / a), Math.max(1, a), 1); renderer.setRenderTarget(null); renderer.clear(); renderer.render(mirror, flat); }
+    renderer.setRenderTarget(prev); renderer.xr.enabled = true; shot.aspect = aspect; shot.updateProjectionMatrix();
+    for (const o of hidden) o.visible = true; if (self) self.headGroup.visible = headShown;
+  }
   if (sim) { join().then(refresh); beginPlaying(); }
 
   // ── main loop ──
@@ -182,9 +249,13 @@ async function start() {
       loco.hands.forEach((h, i) => { if (h.tracked) pose.hand[i].copy(h.last); else pose.hand[i].set(i ? 0.28 : -0.28, -0.55, -0.1).applyQuaternion(rigQ).add(loco.head); pose.handQ[i].copy(rigQ).multiply(handQ[i]); });
       if (self) { for (const k of ['head', 'headQ']) self.pose[k].copy(pose[k]); for (const i of [0, 1]) { self.pose.hand[i].copy(pose.hand[i]); self.pose.handQ[i].copy(pose.handQ[i]); } self.setIt(loco.boosted); self.update(dt); }
     }
-    if (!session) spectator.update(dt);
-    game.update(dt, self && active ? pose : null); avatarTime.value = t; 
-    if (session) { eye.copy(pose.head); q.copy(pose.headQ); } else { eye.copy(camera.position); q.copy(camera.quaternion); }
+    spectator.moving = mod.s.mode === 'free'; if (!session || !low) spectator.update(dt);
+    game.update(dt, self && active ? pose : null);
+    const who = subject(); mod.update(dt, who?.pose);
+    for (const p of subjects()) if (p.avatar !== self || !self.self) { const own = mod.s.mode === 'eyes' && p.avatar === who?.avatar; p.avatar.headGroup.visible = p.avatar.tag.visible = !own; }
+    if (session) { grips.forEach((g, i) => { g.pos = pose.hand[i]; g.quat = pose.handQ[i]; if (!loco.hands[i].tracked) g.grip = false; }); const b = tablet.update(dt, grips); if (b >= 0) buzz(b, 0.6, 30); }
+    avatarTime.value = t; 
+    if (session) { eye.copy(pose.head); q.copy(pose.headQ); } else { eye.copy(shot.position); q.copy(shot.quaternion); }
     world.update(t, eye);
     sound.listener(eye, fwd.set(0, 0, -1).applyQuaternion(q), up.set(0, 1, 0).applyQuaternion(q));
     label.visible = !!session && performance.now() < (flash.until || 0);
@@ -194,13 +265,18 @@ async function start() {
     advance(dt, t, frame);
     // The forest's shadows never change, so only redraw them while PC viewers watch moving gorillas.
     if (!low && !session && frames % 2 === 0 && (self || game.playingIds().length)) renderer.shadowMap.needsUpdate = true;
-    if (composer && !session) composer.render(); else renderer.render(scene, camera);
+    if (session) { if (low ? tablet.open && frames % 3 === 0 : frames % 2 === 0) renderFeed(); renderer.render(scene, camera); }
+    else {
+      if (composer) composer.render(); else renderer.render(scene, shot);
+      if (photoDue) { photoDue = false; $('view').toBlob((b) => { download(b, 'png'); toast('Photo saved to downloads'); }); }
+    }
   });
   setInterval(() => { // keep networking alive and show who is talking
+    drawPanel();
     for (const li of $('players').children) li.classList.toggle('talking', !!game.players.get(Number(li.dataset.id))?.talking);
   }, 200);
   refresh(); micLabel(); $('loading').classList.add('done'); $('menu').hidden = !!sim; 
-  if (params.has('debug')) window.primal = { THREE, renderer, scene, camera, world, loco, game, net, voice, spectator, sound, rig, advance, spawn, device };
+  if (params.has('debug')) window.primal = { THREE, renderer, scene, camera: shot, xrCamera: camera, mod, tablet, feed, recorder, world, loco, game, net, voice, spectator, sound, rig, advance, spawn, device };
 }
 
 start().catch((e) => { console.error(e); $('loading').classList.remove('done'); $('loading-text').textContent = /WebGL/i.test(e.message) ? 'This browser could not start WebGL. Turn on hardware acceleration and reload.' : 'PrimalWeb could not start: ' + e.message; });

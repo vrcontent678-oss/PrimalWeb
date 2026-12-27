@@ -5,13 +5,13 @@ const SENS = 0.0022, KEYS = { KeyW: [2, -1], ArrowUp: [2, -1], KeyS: [2, 1], Arr
 
 export class Spectator {
   constructor(camera, canvas, mobile, ui) {
-    Object.assign(this, { camera, canvas, mobile, enabled: false, speed: 6, keys: new Set(), onNext: null });
+    Object.assign(this, { camera, canvas, mobile, enabled: false, speed: 6, keys: new Set(), onNext: null, onLook: null, onWheel: null, moving: true });
     this.velocity = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.tYaw = 0; this.tPitch = 0;
     this.stick = { x: 0, y: 0 }; this.lift = 0;
     this.place(new THREE.Vector3(9, 6, 19), new THREE.Vector3(0, 5, 0));
 
     addEventListener('keydown', (e) => {
-      if (!this.enabled || e.target.closest?.('input')) return;
+      if (!this.enabled || e.target.closest?.('input, select')) return;
       this.keys.add(e.code); if (KEYS[e.code]) e.preventDefault();
       if (e.code === 'KeyF' && !e.repeat) this.onNext?.();
     });
@@ -24,14 +24,14 @@ export class Spectator {
     this.camera.position.copy(pos); const d = look.clone().sub(pos).normalize();
     this.yaw = this.tYaw = Math.atan2(-d.x, -d.z); this.pitch = this.tPitch = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)); this.velocity.set(0, 0, 0);
   }
-  look(dx, dy) { this.tYaw -= dx; this.tPitch = THREE.MathUtils.clamp(this.tPitch - dy, -1.55, 1.55); }
+  look(dx, dy) { if (this.onLook?.(dx, dy)) return; this.tYaw -= dx; this.tPitch = THREE.MathUtils.clamp(this.tPitch - dy, -1.55, 1.55); }
 
   mouse() {
     let drag = false;
     this.canvas.addEventListener('mousedown', () => { if (!this.enabled) return; drag = true; if (!document.pointerLockElement) { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => {}); } });
     addEventListener('mouseup', () => { drag = false; });
     addEventListener('mousemove', (e) => { if (this.enabled && (drag || document.pointerLockElement === this.canvas)) this.look(e.movementX * SENS, e.movementY * SENS); });
-    this.canvas.addEventListener('wheel', (e) => { if (!this.enabled) return; e.preventDefault(); this.speed = THREE.MathUtils.clamp(this.speed * Math.exp(-e.deltaY * 0.0012), 0.5, 40); }, { passive: false });
+    this.canvas.addEventListener('wheel', (e) => { if (!this.enabled) return; e.preventDefault(); if (this.onWheel?.(e.deltaY)) return; this.speed = THREE.MathUtils.clamp(this.speed * Math.exp(-e.deltaY * 0.0012), 0.5, 40); }, { passive: false });
   }
 
   touch({ stick, knob, up, down }) {
@@ -58,7 +58,7 @@ export class Spectator {
   }
 
   update(dt) {
-    if (!this.enabled) return;
+    if (!this.enabled || !this.moving) return;
     const w = [this.stick.x, this.lift, this.stick.y];
     for (const k of this.keys) if (KEYS[k]) w[KEYS[k][0]] += KEYS[k][1];
     const s = 1 - Math.exp(-dt * 22); this.yaw += (this.tYaw - this.yaw) * s; this.pitch += (this.tPitch - this.pitch) * s;
