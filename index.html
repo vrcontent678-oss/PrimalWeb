@@ -6,9 +6,28 @@
 <title>PrimalWeb</title>
 <meta name="description" content="A gorilla tag fan game that runs in your browser, in VR or as a free-camera spectator.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23243018'/><circle cx='16' cy='17' r='9' fill='%23a5b86a'/><circle cx='12.5' cy='15' r='1.8' fill='%23182010'/><circle cx='19.5' cy='15' r='1.8' fill='%23182010'/></svg>">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=1.2.1">
+<!-- After changing files, raise every ?v= number so browsers fetch the new ones. -->
 <script type="importmap">
 { "imports": {
+    "./js/assets.js": "./js/assets.js?v=1.2.1",
+    "./js/audio.js": "./js/audio.js?v=1.2.1",
+    "./js/avatar.js": "./js/avatar.js?v=1.2.1",
+    "./js/beach.js": "./js/beach.js?v=1.2.1",
+    "./js/camera.js": "./js/camera.js?v=1.2.1",
+    "./js/collision.js": "./js/collision.js?v=1.2.1",
+    "./js/computer.js": "./js/computer.js?v=1.2.1",
+    "./js/config.js": "./js/config.js?v=1.2.1",
+    "./js/game.js": "./js/game.js?v=1.2.1",
+    "./js/lava.js": "./js/lava.js?v=1.2.1",
+    "./js/locomotion.js": "./js/locomotion.js?v=1.2.1",
+    "./js/net.js": "./js/net.js?v=1.2.1",
+    "./js/sim.js": "./js/sim.js?v=1.2.1",
+    "./js/spectator.js": "./js/spectator.js?v=1.2.1",
+    "./js/tunnel.js": "./js/tunnel.js?v=1.2.1",
+    "./js/util.js": "./js/util.js?v=1.2.1",
+    "./js/voice.js": "./js/voice.js?v=1.2.1",
+    "./js/world.js": "./js/world.js?v=1.2.1",
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
   "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js",
@@ -61,6 +80,6 @@
 </div>
 <i id="aim" hidden></i>
 <div id="toast" role="status"></div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=1.2.1"></script>
 </body>
 </html>
