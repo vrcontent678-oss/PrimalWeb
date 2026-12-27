@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rooms and players | PrimalWeb Course</title>
+<meta name="description" content="Connect players through Photon and move them smoothly.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Rooms and players</h1>
+<p class="lead">GitHub Pages can only hand out files, so players need another place to meet. Photon runs those servers, and it has a free plan that's fine for a small game.</p>
+<figure class="demo" data-demo="multiplayer">Open it in two tabs with the same App ID and room, and move your mouse in both.</figure>
+<h2>Getting an App ID</h2>
+<ol><li>Make an account at <a href="https://dashboard.photonengine.com">dashboard.photonengine.com</a>.</li><li>Create a new app and choose <strong>Realtime</strong> as the type.</li><li>Copy its App ID.</li></ol>
+<p>The ID isn't a password. It has to be in your page, so anyone can read it. The worst they can do is use up your player limit, which is why you should make your own and not borrow somebody else's.</p>
+<h2>Joining a room</h2>
+<pre data-from="multiplayer" data-part="connect"></pre>
+<p>Three things here catch people out:</p>
+<ul>
+<li><strong>Regions.</strong> Photon has servers around the world, and players in different regions never see each other. The example puts everyone in <code>us</code>.</li>
+<li><strong>Versions.</strong> People only meet others with the same <code>appVersion</code>. Change it when an update would confuse older copies of the game.</li>
+<li><strong>Numbers, not names.</strong> Each player gets a number when they join. Use it as their ID, since two people can pick the same name.</li>
+</ul>
+<h2>Sending positions</h2>
+<pre data-from="multiplayer" data-part="players"></pre>
+<p>Positions are sent as unreliable messages, meaning a lost one is never sent again. That sounds bad, but by the time a repeat arrived, a newer position would already be there. For things that must arrive, such as "you've been caught", leave <code>reliable</code> on.</p>
+<p>Check everything that comes in. A broken or modified copy of the game can send you anything at all, and one <code>NaN</code> in a position is enough to make a player vanish.</p>
+<h2>Making it smooth</h2>
+<pre data-from="multiplayer" data-part="draw"></pre>
+<p>We only get 15 positions a second but draw 60 or more frames. If you jump to each new position, everyone stutters. Gliding towards it costs a tiny delay that nobody will notice.</p>
+<p>For a gorilla you send the head, both hands and their rotations. JSON gets big for that, so the game packs them into plain bytes. Start with JSON anyway. You can read it in the console, and that's worth more than speed while you're still finding bugs.</p>
+<h2>Trying it alone</h2>
+<p>Two windows side by side are enough to test most things. If you're offline, or don't want to use Photon for every small test, <code>BroadcastChannel</code> can carry messages between tabs of the same browser. <code>js/net.js</code> has both versions with the same functions, so the rest of the game can't tell the difference.</p>
+<h2>Try this</h2>
+<ul><li>Send a name when you meet someone, and draw it above their dot.</li><li>Lower the rate to 4 a second and see how far smoothing can carry it.</li></ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice chat | PrimalWeb Course</title>
+<meta name="description" content="Talk directly between players with WebRTC, set up through Photon.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Voice chat</h1>
+<p class="lead">Half the fun of these games is yelling at each other. Browsers can already make calls on their own. They only need help finding one another.</p>
+<figure class="demo" data-demo="multiplayer">The same demo as the last lesson. Join from two devices and turn on the mic. Wear headphones, or it will squeal.</figure>
+<h2>How a call starts</h2>
+<p>WebRTC connects two browsers directly, so the sound doesn't go through a server. Before that works, the two sides have to swap some notes:</p>
+<ol>
+<li>One side sends an <strong>offer</strong>: "I want to send audio, here is how."</li>
+<li>The other sends back an <strong>answer</strong>.</li>
+<li>Both send <strong>candidates</strong>, which are addresses where they might be reachable.</li>
+</ol>
+<p>We already have a way to pass notes between players: the Photon room from the last lesson.</p>
+<h2>One connection per player</h2>
+<pre data-from="multiplayer" data-part="voice"></pre>
+<p>The STUN server in there does one small job. It tells your browser what its address looks like from the outside, since your router hides it.</p>
+<h2>Offer and answer</h2>
+<pre data-from="multiplayer" data-part="handshake"></pre>
+<p>If both sides made an offer at the same moment, they'd get stuck. So there's a rule: the lower player number calls, always.</p>
+<p>Candidates can show up before the offer has been handled, and adding them too early fails. That's what the <code>early</code> list is for. They wait there until the connection is ready.</p>
+<h2>The microphone</h2>
+<pre data-from="multiplayer" data-part="mic"></pre>
+<p>The call is set up before anyone turns on a mic, with silence in it. When you do turn it on, <code>replaceTrack</code> slips your voice into the open call. Players can talk or mute whenever they like without connecting again.</p>
+<p>Only ask for the microphone after a click. If the browser's question pops up as soon as the page opens, most people say no, and you don't get to ask again.</p>
+<h2>Voices that come from somewhere</h2>
+<p>In the game, you hear people from the direction they're standing in. The Web Audio API does this with a <code>PannerNode</code>: connect the voice to it, then set its position to the speaker's head on every frame. See <code>play</code> and <code>update</code> in <code>js/voice.js</code>.</p>
+<div class="note"><p><strong>Two things to know before you publish.</strong> Because the connection is direct, players in a room could find out each other's IP address, so tell them. And on some school, office and mobile networks a direct connection is blocked. Those players need a TURN server, which passes the sound along and usually costs money.</p></div>
+<h2>Try this</h2>
+<ul><li>Show a ring around whoever is talking. An <code>AnalyserNode</code> gives you the volume.</li><li>Close one tab in the middle of a call and check that the other one cleans up.</li></ul>
+</main>
+</body>
+</html>

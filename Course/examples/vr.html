@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example: hands in VR</title>
+<style>body { margin: 0; overflow: hidden; background: #9fb8c4; font: 15px system-ui, sans-serif; } canvas { display: block; touch-action: none; } #tip { position: fixed; left: 12px; top: 12px; margin: 0 12px 0 0; padding: 6px 10px; color: #fff; background: rgb(0 0 0 / .55); border-radius: 6px; pointer-events: none; }</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<p id="tip">Open this page in a headset and press Enter VR</p>
+<script type="module">
+import * as THREE from 'three';
+// #part enable
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.xr.enabled = true;
+document.body.append(renderer.domElement, VRButton.createButton(renderer));
+// #end
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#9fb8c4');
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 200);
+camera.position.set(0.5, 1.5, 0.6);
+camera.lookAt(0, 1.15, -0.55); // only for flat screens, the headset takes over in VR
+const sun = new THREE.DirectionalLight('#fff1d6', 3);
+sun.position.set(4, 6, 2);
+scene.add(sun, new THREE.HemisphereLight('#cfe4ff', '#5a5238', 1.2));
+const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#66753b', roughness: 1 }));
+scene.add(floor);
+
+// #part rig
+const rig = new THREE.Group(); // you never move the camera in VR, you move what it stands on
+rig.add(camera);
+scene.add(rig);
+// #end
+
+// #part hands
+const hands = [0, 1].map((i) => {
+  const grip = renderer.xr.getControllerGrip(i);
+  grip.add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 14), new THREE.MeshStandardMaterial({ color: '#2a2320' })));
+  rig.add(grip);
+  return grip;
+});
+// #end
+
+// #part blocks
+const blocks = [];
+for (let i = 0; i < 9; i++) {
+  const block = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshStandardMaterial({ color: '#b98b4e' }));
+  block.position.set((i % 3 - 1) * 0.24, 0.95 + Math.floor(i / 3) * 0.24, -0.55);
+  scene.add(block);
+  blocks.push(block);
+}
+
+const at = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  for (const block of blocks) {
+    const touched = hands.some((hand) => hand.visible && hand.getWorldPosition(at).distanceTo(block.position) < 0.14);
+    block.material.color.set(touched ? '#c9dc7c' : '#b98b4e');
+  }
+  renderer.render(scene, camera);
+});
+// #end
+
+function resize() {
+  if (renderer.xr.isPresenting) return;
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+</script>
+</body>
+</html>

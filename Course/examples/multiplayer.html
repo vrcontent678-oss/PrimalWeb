@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example: a shared room</title>
+<style>body { margin: 0; overflow: hidden; background: #9fb8c4; font: 15px system-ui, sans-serif; } canvas { display: block; touch-action: none; } #tip { position: fixed; left: 12px; top: 12px; margin: 0 12px 0 0; padding: 6px 10px; color: #fff; background: rgb(0 0 0 / .55); border-radius: 6px; pointer-events: none; } body { background: #e4e3d2; } canvas { width: 100vw; height: 100vh; } form { position: fixed; inset: 0; margin: auto; width: min(320px, 90vw); height: fit-content; display: grid; gap: 10px; } [hidden] { display: none !important; } input { width: 100%; box-sizing: border-box; padding: 9px; font: inherit; } button { padding: 10px 16px; font: inherit; } #mic { position: fixed; bottom: 12px; right: 12px; }</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<canvas></canvas>
+<form>
+  <label>Photon App ID <input name="app" required autocomplete="off"></label>
+  <label>Room <input name="room" value="test" maxlength="12"></label>
+  <button>Join</button>
+</form>
+<button id="mic" hidden>Turn on mic</button>
+<p id="tip"></p>
+<script type="module">
+// #part connect
+import { createRealtimeClient } from 'https://cdn.jsdelivr.net/npm/@photonengine/realtime-core@6.1.0/dist/index.js';
+
+const MOVE = 1, SIGNAL = 2; // our own message numbers
+let client = null, me = 0;
+
+async function connect(appId, room) {
+  client = await createRealtimeClient({ appId, appVersion: '1', regionSelection: 'select' });
+  client.on('playerJoined', ({ player }) => { if (me && player.number !== me) meet(player.number); });
+  client.on('playerLeft', ({ playerNumber }) => forget(playerNumber));
+  client.on('disconnected', ({ cause }) => { say('Disconnected: ' + cause); });
+  client.onEvent(MOVE, (e) => moved(e.senderNumber, JSON.parse(e.data)));
+  client.onEvent(SIGNAL, (e) => signal(e.senderNumber, JSON.parse(e.data)).catch(console.warn));
+
+  // The region list arrives while connecting, so start both and then choose.
+  const listing = client.availableRegions(), connecting = client.connect();
+  connecting.catch(() => {});
+  if (await listing.catch(() => null)) await client.selectRegion('us');
+  await connecting;
+
+  const joined = await client.joinOrCreateRoom('course_' + room, { maxPlayers: 8 });
+  me = client.localPlayer.number;
+  for (const p of joined.players) if (p.number !== me) meet(p.number);
+  say(`You are player ${me}. Open this page in a second tab with the same room.`);
+}
+// #end
+
+// #part players
+const others = new Map();
+const mine = { x: 0.5, y: 0.5 };
+
+function meet(id) {
+  if (others.has(id)) return;
+  others.set(id, { x: 0.5, y: 0.5, toX: 0.5, toY: 0.5 });
+  if (me < id) call(id); // for voice, next lesson
+}
+function forget(id) { others.delete(id); hangUp(id); }
+
+function moved(id, m) {
+  const p = others.get(id);
+  if (!p || !Number.isFinite(m.x) || !Number.isFinite(m.y)) return; // never trust what comes in
+  p.toX = m.x; p.toY = m.y;
+}
+
+setInterval(() => { // 15 times a second is plenty
+  if (client?.isInRoom && others.size) client.sendEvent(MOVE, JSON.stringify(mine), { reliable: false });
+}, 1000 / 15);
+// #end
+
+const canvas = document.querySelector('canvas'), g = canvas.getContext('2d'), tip = document.getElementById('tip'), form = document.querySelector('form'), mic = document.getElementById('mic');
+const say = (text) => { tip.textContent = text; };
+say('Paste your Photon App ID to join a room');
+addEventListener('pointermove', (e) => { mine.x = e.clientX / innerWidth; mine.y = e.clientY / innerHeight; });
+
+// #part draw
+const colour = (id) => `hsl(${id * 67 % 360} 45% 38%)`;
+const dot = (p, id) => { g.fillStyle = colour(id); g.beginPath(); g.arc(p.x * canvas.width, p.y * canvas.height, 16 * devicePixelRatio, 0, 7); g.fill(); };
+let last = 0;
+function frame(time) {
+  const k = 1 - Math.exp(-(time - last) / 1000 * 14); last = time;
+  canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
+  for (const [id, p] of others) { // glide towards the newest position
+    p.x += (p.toX - p.x) * k;
+    p.y += (p.toY - p.y) * k;
+    dot(p, id);
+  }
+  if (me) dot(mine, me);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// #end
+
+// #part voice
+const calls = new Map();
+let track = null; // our microphone, once it is on
+
+function open(id) {
+  hangUp(id);
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  const talk = { pc, sender: null, early: [], audio: new Audio() };
+  calls.set(id, talk);
+  pc.onicecandidate = (e) => { if (e.candidate) send(id, { ice: e.candidate }); };
+  pc.ontrack = (e) => { talk.audio.srcObject = new MediaStream([e.track]); talk.audio.play().catch(() => {}); };
+  return talk;
+}
+function hangUp(id) { calls.get(id)?.pc.close(); calls.delete(id); }
+const send = (id, message) => client.sendEvent(SIGNAL, JSON.stringify(message), { targetPlayers: [id] });
+// #end
+
+// #part handshake
+async function call(id) { // the lower number always calls, so two people never call each other at once
+  const talk = open(id);
+  talk.sender = talk.pc.addTransceiver(track || 'audio', { direction: 'sendrecv' }).sender;
+  await talk.pc.setLocalDescription(await talk.pc.createOffer());
+  send(id, { sdp: talk.pc.localDescription });
+}
+
+async function signal(id, { sdp, ice }) {
+  if (sdp?.type === 'offer') {
+    const { pc } = open(id), talk = calls.get(id);
+    await pc.setRemoteDescription(sdp);
+    const [line] = pc.getTransceivers();
+    line.direction = 'sendrecv';
+    talk.sender = line.sender;
+    await talk.sender.replaceTrack(track);
+    await pc.setLocalDescription(await pc.createAnswer());
+    send(id, { sdp: pc.localDescription });
+  }
+  const talk = calls.get(id);
+  if (!talk) return;
+  if (sdp?.type === 'answer') await talk.pc.setRemoteDescription(sdp);
+  if (ice) talk.early.push(ice);
+  if (talk.pc.remoteDescription) for (const c of talk.early.splice(0)) await talk.pc.addIceCandidate(c);
+}
+// #end
+
+// #part mic
+mic.addEventListener('click', async () => {
+  if (track) { track.enabled = !track.enabled; mic.textContent = track.enabled ? 'Mute' : 'Unmute'; return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    [track] = stream.getAudioTracks();
+    for (const { sender } of calls.values()) await sender?.replaceTrack(track); // no new handshake needed
+    mic.textContent = 'Mute';
+  } catch (e) { say('No microphone: ' + e.message); }
+});
+// #end
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  say('Connecting…');
+  form.hidden = true;
+  try { await connect(form.app.value.trim(), form.room.value.trim() || 'test'); mic.hidden = false; }
+  catch (error) { say('Could not connect: ' + (error.code || error.message)); client?.dispose(); form.hidden = false; }
+});
+</script>
+</body>
+</html>

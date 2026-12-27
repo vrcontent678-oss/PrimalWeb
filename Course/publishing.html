@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Putting it online | PrimalWeb Course</title>
+<meta name="description" content="Publish on GitHub Pages and avoid stale files.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Putting it online</h1>
+<p class="lead">GitHub Pages hosts plain files for free with <code>https</code>, and that's all a game like this needs.</p>
+<h2>Publishing</h2>
+<ol>
+<li>Create a public repository on GitHub.</li>
+<li>Choose <strong>Add file</strong>, then <strong>Upload files</strong>, and drag in everything <em>inside</em> your game folder. <code>index.html</code> has to be at the top level.</li>
+<li>Go to <strong>Settings</strong>, then <strong>Pages</strong>. Pick <strong>Deploy from a branch</strong>, then <code>main</code> and <code>/ (root)</code>, and save.</li>
+<li>Wait a minute or two and open <code>https://YOUR-NAME.github.io/YOUR-REPO/</code>.</li>
+</ol>
+<p>Add an empty file called <code>.nojekyll</code> as well. It tells GitHub to publish your files exactly as they are.</p>
+<h2>It worked on my computer</h2>
+<div class="scroll"><table><thead><tr><th>What you see</th><th>Usual reason</th></tr></thead><tbody>
+<tr><td>404 for a file that exists</td><td>Capital letters. <code>Main.js</code> and <code>main.js</code> are the same file on Windows and different ones on GitHub.</td></tr>
+<tr><td>404 for everything</td><td>Paths that start with <code>/</code>. Write <code>js/main.js</code>, because your game lives in a subfolder.</td></tr>
+<tr><td>No VR button</td><td>The page was opened with <code>http</code>, or the browser has no WebXR.</td></tr>
+<tr><td>Old version keeps showing</td><td>The browser's cache. Keep reading.</td></tr>
+</tbody></table></div>
+<h2>The cache problem</h2>
+<p>Browsers keep copies of your files for about ten minutes. When you publish an update, a player can end up with your new <code>index.html</code> and your old <code>main.js</code>. PrimalWeb crashed for exactly this reason: the old script looked for a menu that the new page no longer had.</p>
+<p>The cure is a version number in the address. A new address means a new download.</p>
+<pre data-plain data-title="index.html">
+&lt;link rel="stylesheet" href="css/style.css?v=2"&gt;
+&lt;script type="importmap"&gt;
+{ "imports": {
+  "./js/world.js": "./js/world.js?v=2",
+  "./js/net.js": "./js/net.js?v=2"
+} }
+&lt;/script&gt;
+&lt;script type="module" src="js/main.js?v=2"&gt;&lt;/script&gt;</pre>
+<p>The import map covers files that are imported by other files, so you don't have to change every <code>import</code> line. Raise the number each time you publish.</p>
+<h2>Before you share the link</h2>
+<ul>
+<li>Open it in a private window. That's what a new player sees.</li>
+<li>Try it on a phone, on mobile data instead of your Wi-Fi.</li>
+<li>Join from two devices and talk to each other.</li>
+<li>Look for keys or passwords in your files. Everything in a public repository can be read by anyone, including older versions of a file. A Photon App ID is fine. A password never is.</li>
+<li>If your game is inspired by another one, use your own name, models and sounds, and say that it's a fan game.</li>
+</ul>
+<h2>Where to go from here</h2>
+<p>You now have every piece: a world, a body, other people and rules. Put the examples together into one game, and keep the first version tiny. One small map with one mode that's fun beats five half-finished ones.</p>
+<p>When you get stuck, read how <a href="https://github.com/vrcontent678-oss/PrimalWeb/tree/main/js">PrimalWeb does it</a>. The <a href="https://threejs.org/docs/">three.js docs</a> and the <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebXR_Device_API">WebXR pages on MDN</a> cover the rest.</p>
+</main>
+</body>
+</html>

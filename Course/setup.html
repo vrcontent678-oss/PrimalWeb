@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files and a local server | PrimalWeb Course</title>
+<meta name="description" content="Set up a folder, load three.js without a build step, and run a local server.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Files and a local server</h1>
+<p class="lead">Ten minutes of setup, and you won't have to think about it again.</p>
+<h2>The folder</h2>
+<p>Make a folder called <code>mygame</code> and put two files in it:</p>
+<pre data-plain data-title="mygame">
+index.html
+js/main.js</pre>
+<p>That's enough for a whole game. Later you'll split <code>main.js</code> into more files, but don't start there.</p>
+<h2>Loading three.js</h2>
+<p><a href="https://threejs.org">three.js</a> is the library that draws 3D graphics. We load it from a public CDN, so there is nothing to download. The browser needs to know what the word <code>three</code> means in an import, and an import map tells it:</p>
+<pre data-plain data-title="index.html">
+&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+  &lt;title&gt;My game&lt;/title&gt;
+  &lt;style&gt;body { margin: 0; overflow: hidden; } canvas { display: block; }&lt;/style&gt;
+  &lt;script type="importmap"&gt;
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js"
+  } }
+  &lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;script type="module" src="js/main.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+<p>Keep the version numbers in those addresses. three.js changes often, and without a number your game could stop working one morning because of an update you never asked for.</p>
+<h2>Why you need a server</h2>
+<p>If you double-click <code>index.html</code>, the address starts with <code>file://</code> and the browser refuses to load modules from it. Open a terminal in your folder and run one of these:</p>
+<pre data-plain data-title="With Python">python -m http.server 8000</pre>
+<pre data-plain data-title="Or with Node">npx serve -l 8000</pre>
+<p>Then go to <code>http://localhost:8000</code>. The page will be blank for now. Press <kbd>F12</kbd> and look at the Console tab. If it's empty, everything loaded.</p>
+<div class="note"><p>Keep the console open the whole time you work. When the screen goes black, the reason is almost always written there in red.</p></div>
+<h2>Testing on a headset</h2>
+<p>Browsers only allow VR on secure pages. <code>localhost</code> counts as secure on your own computer, but your computer's network address, something like <code>http://192.168.1.20:8000</code>, does not. The simplest way to test on a headset is to put the game on GitHub Pages, which gives you <code>https</code> for free. <a href="publishing.html">Putting it online</a> covers that, and you can jump ahead if you want to.</p>
+<h2>Try this</h2>
+<p>Put <code>console.log('hello')</code> in <code>main.js</code>, reload, and find it in the console. Then misspell the file name in <code>index.html</code> on purpose and see what the error looks like. You'll meet that one again.</p>
+</main>
+</body>
+</html>

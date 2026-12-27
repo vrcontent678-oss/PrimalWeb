@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keeping it fast | PrimalWeb Course</title>
+<meta name="description" content="Hit the frame rate of a standalone headset.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Keeping it fast</h1>
+<p class="lead">A standalone headset has a phone's chip, two screens to fill, and about 11 to 14 milliseconds to do it. On a flat screen, slow is annoying. In VR it makes people sick.</p>
+<h2>Measure first</h2>
+<pre data-title="Somewhere in your loop">
+const { calls, triangles } = renderer.info.render;
+console.log(calls, triangles);</pre>
+<p>A call is one request to draw something. As a rough goal for a headset, stay under 100 calls and a million triangles. PrimalWeb's beach has about 775,000 triangles in VR, drawn with only 68 calls.</p>
+<h2>What helps most</h2>
+<h3>Fewer draw calls</h3>
+<p>Use <code>InstancedMesh</code> for things that repeat, like trees and grass. For things that never move and share a material, join them with <code>mergeGeometries</code>. All the wooden parts in a PrimalWeb map are one mesh.</p>
+<h3>Still shadows</h3>
+<p>Shadows mean drawing the scene again from the sun's side. If your sun and trees don't move, do it once:</p>
+<pre data-title="After building the map">
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true; // set this again whenever the map changes</pre>
+<h3>No effects in the headset</h3>
+<p>Bloom, blur and similar effects draw the whole screen again, twice. Keep them for the PC view. A good sky, warm light and fog get you most of the same mood for free.</p>
+<h3>Small textures</h3>
+<p>1024 pixels is enough for ground you see from half a metre away, if it repeats. Save as WebP, and players on slow connections will thank you too.</p>
+<h3>Don't make garbage</h3>
+<p>Each <code>new Vector3()</code> in the loop is something the browser has to clean up later, and cleaning up causes small hitches. Make a few vectors once and reuse them. The examples do this where it matters, such as <code>target</code> and <code>push</code> in the <a href="movement.html">movement lesson</a>.</p>
+<h2>Two versions of the map</h2>
+<p>Build the same map with different amounts of detail. The game does it with one flag:</p>
+<pre data-title="The idea">
+const low = headset || phone;
+const grassBlades = low ? 17000 : 95000;
+const shadowSize = low ? 2048 : 4096;</pre>
+<p>Collision has to stay the same in both, or PC and headset players won't agree on where the ground is.</p>
+<h2>Finding the slow part</h2>
+<p>Hide things one at a time with <code>mesh.visible = false</code> and watch the frame rate. It's crude, and it's quicker than any profiler. If hiding everything doesn't help, your own code is the slow part, and the Performance tab in the developer tools will show you which function.</p>
+<h2>Try this</h2>
+<p>Open the <a href="examples/world.html" target="_blank">hills example</a>, save a copy, and raise <code>COUNT</code> until your computer struggles. Then replace the instancing with separate meshes and find the new limit.</p>
+</main>
+</body>
+</html>

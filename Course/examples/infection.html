@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example: the infection referee</title>
+<style>body { margin: 0; overflow: hidden; background: #9fb8c4; font: 15px system-ui, sans-serif; } canvas { display: block; touch-action: none; } #tip { position: fixed; left: 12px; top: 12px; margin: 0 12px 0 0; padding: 6px 10px; color: #fff; background: rgb(0 0 0 / .55); border-radius: 6px; pointer-events: none; }canvas { width: 100vw; height: 100vh; }</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<canvas></canvas>
+<p id="tip"></p>
+<script type="module">
+const canvas = document.querySelector('canvas'), g = canvas.getContext('2d'), tip = document.getElementById('tip');
+
+// #part state
+const BREAK = 3; // seconds between rounds
+const players = Array.from({ length: 8 }, (_, id) => ({ id, x: Math.random(), y: Math.random(), vx: 0, vy: 0 }));
+let state = { mode: 'over', caught: [], since: 0 };
+let previousStarter = -1;
+// #end
+
+// #part referee
+// Only the host runs this. Everyone else just receives the new state.
+function referee(now) {
+  if (state.mode === 'over') {
+    if (now - state.since > BREAK) startRound(now);
+    return;
+  }
+  if (state.caught.length === players.length) publish({ mode: 'over', caught: state.caught, since: now });
+}
+
+function startRound(now) {
+  const choices = players.filter((p) => p.id !== previousStarter); // nobody starts twice in a row
+  previousStarter = choices[Math.floor(Math.random() * choices.length)].id;
+  publish({ mode: 'infection', caught: [previousStarter], since: now });
+}
+// #end
+
+// #part judge
+const REACH = 0.045;
+// A player claims a catch. The host checks it before believing it.
+function judge(from, to) {
+  if (state.mode !== 'infection') return;
+  if (!state.caught.includes(from.id) || state.caught.includes(to.id)) return;
+  if (Math.hypot(from.x - to.x, from.y - to.y) > REACH) return;
+  publish({ ...state, caught: [...state.caught, to.id] });
+}
+// #end
+
+function publish(next) { // in the real game this also goes out over the network
+  state = next;
+  tip.textContent = state.mode === 'over' ? 'Round over. The next one starts in a moment.' : `${state.caught.length} of ${players.length} caught`;
+}
+
+// Bots, so there is something to referee.
+function think(p, dt) {
+  const hunting = state.caught.includes(p.id);
+  let near = null, best = 9;
+  for (const o of players) {
+    if (state.caught.includes(o.id) === hunting) continue;
+    const d = Math.hypot(o.x - p.x, o.y - p.y);
+    if (d < best) { best = d; near = o; }
+  }
+  let ax = Math.sin(p.id * 7 + performance.now() / 900), ay = Math.cos(p.id * 5 + performance.now() / 1100);
+  if (near && state.mode === 'infection' && (hunting || best < 0.3)) { const s = (hunting ? 3 : -2) / best; ax += (near.x - p.x) * s; ay += (near.y - p.y) * s; }
+  ax += (0.5 - p.x) * 2; ay += (0.5 - p.y) * 2;
+  const l = Math.hypot(ax, ay) || 1, speed = hunting ? 0.2 : 0.16;
+  p.vx += (ax / l * speed - p.vx) * dt * 4; p.vy += (ay / l * speed - p.vy) * dt * 4;
+  p.x = Math.min(0.97, Math.max(0.03, p.x + p.vx * dt)); p.y = Math.min(0.95, Math.max(0.05, p.y + p.vy * dt));
+  if (near && hunting && best < REACH) judge(p, near);
+}
+
+let last = 0;
+function frame(time) {
+  const dt = Math.min(0.05, (time - last) / 1000); last = time;
+  canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
+  referee(time / 1000);
+  for (const p of players) think(p, dt);
+  g.fillStyle = '#e4e3d2'; g.fillRect(0, 0, canvas.width, canvas.height);
+  for (const p of players) { g.fillStyle = state.caught.includes(p.id) ? '#c4532d' : '#4f6630'; g.beginPath(); g.arc(p.x * canvas.width, p.y * canvas.height, 13 * devicePixelRatio, 0, 7); g.fill(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

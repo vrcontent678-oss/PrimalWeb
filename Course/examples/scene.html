@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example: a first scene</title>
+<style>body { margin: 0; overflow: hidden; background: #9fb8c4; font: 15px system-ui, sans-serif; } canvas { display: block; touch-action: none; } #tip { position: fixed; left: 12px; top: 12px; margin: 0 12px 0 0; padding: 6px 10px; color: #fff; background: rgb(0 0 0 / .55); border-radius: 6px; pointer-events: none; }</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<p id="tip">A box, a floor and a light</p>
+<script type="module">
+// #part setup
+import * as THREE from 'three';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#9fb8c4');
+const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
+camera.position.set(1.8, 1.7, 2.4);
+camera.lookAt(0, 0.5, 0);
+// #end
+
+// #part things
+const box = new THREE.Mesh(
+  new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshStandardMaterial({ color: '#8a5a34', roughness: 0.8 }),
+);
+box.position.y = 0.5; // the middle of the box sits half a metre up
+box.castShadow = true;
+
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(6, 48).rotateX(-Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: '#66753b', roughness: 1 }),
+);
+floor.receiveShadow = true;
+scene.add(box, floor);
+// #end
+
+// #part light
+const sun = new THREE.DirectionalLight('#fff1d6', 3);
+sun.position.set(4, 6, 2);
+sun.castShadow = true;
+scene.add(sun, new THREE.HemisphereLight('#cfe4ff', '#5a5238', 1.2));
+// #end
+
+// #part loop
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const clock = new THREE.Timer();
+renderer.setAnimationLoop((time) => {
+  clock.update(time);
+  box.rotation.y += clock.getDelta() * 0.6; // radians per second
+  renderer.render(scene, camera);
+});
+// #end
+</script>
+</body>
+</html>

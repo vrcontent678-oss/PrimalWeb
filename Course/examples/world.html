@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example: hills and trees</title>
+<style>body { margin: 0; overflow: hidden; background: #9fb8c4; font: 15px system-ui, sans-serif; } canvas { display: block; touch-action: none; } #tip { position: fixed; left: 12px; top: 12px; margin: 0 12px 0 0; padding: 6px 10px; color: #fff; background: rgb(0 0 0 / .55); border-radius: 6px; pointer-events: none; }</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<p id="tip">The camera circles the map</p>
+<script type="module">
+import * as THREE from 'three';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#9fb8c4');
+scene.fog = new THREE.Fog('#9fb8c4', 20, 70);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
+
+const sun = new THREE.DirectionalLight('#fff1d6', 3);
+sun.position.set(12, 20, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 60 });
+scene.add(sun, new THREE.HemisphereLight('#cfe4ff', '#5a5238', 1.2));
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// #part height
+function height(x, z) {
+  const hills = Math.sin(x * 0.18) * 0.9 + Math.cos(z * 0.15 + x * 0.05) * 1.1;
+  const edge = Math.max(0, Math.hypot(x, z) - 24); // walls rise around the map
+  return hills + edge * edge * 0.25;
+}
+// #end
+// #part ground
+const ground = new THREE.PlaneGeometry(70, 70, 120, 120).rotateX(-Math.PI / 2);
+const points = ground.attributes.position;
+for (let i = 0; i < points.count; i++) points.setY(i, height(points.getX(i), points.getZ(i)));
+ground.computeVertexNormals();
+
+const grass = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: '#66753b', roughness: 1 }));
+grass.receiveShadow = true;
+scene.add(grass);
+// #end
+// #part trees
+const trunk = new THREE.CylinderGeometry(0.3, 0.45, 7, 10);
+const crown = new THREE.IcosahedronGeometry(1.9, 2);
+const COUNT = 26;
+const trunks = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: '#5b4632', roughness: 1 }), COUNT);
+const crowns = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ color: '#3f5a2a', roughness: 1 }), COUNT);
+const spot = new THREE.Matrix4();
+const treeSpots = [];
+for (let i = 0; i < COUNT; i++) {
+  const angle = i * 2.4, distance = 5 + i * 0.65; // a sunflower spiral keeps them apart
+  const x = Math.cos(angle) * distance, z = Math.sin(angle) * distance, y = height(x, z);
+  treeSpots.push([x, y + 3, z]);
+  trunks.setMatrixAt(i, spot.makeTranslation(x, y + 3, z));
+  crowns.setMatrixAt(i, spot.makeTranslation(x, y + 7, z));
+}
+trunks.castShadow = crowns.castShadow = trunks.receiveShadow = true;
+scene.add(trunks, crowns);
+// #end
+
+renderer.setAnimationLoop((time) => {
+  const a = time * 0.00012;
+  camera.position.set(Math.cos(a) * 23, 13, Math.sin(a) * 23);
+  camera.lookAt(0, 2, 0);
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

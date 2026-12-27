@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting into VR | PrimalWeb Course</title>
+<meta name="description" content="Start a WebXR session, read the hands and move the player rig.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Getting into VR</h1>
+<p class="lead">WebXR is the part of the browser that talks to headsets. With three.js you need surprisingly little code to stand inside your own scene.</p>
+<figure class="demo" data-demo="vr">In a headset, press Enter VR and touch the blocks. On a flat screen you only see them.</figure>
+<h2>Turning it on</h2>
+<pre data-from="vr" data-part="enable"></pre>
+<p>The button checks if there's a headset and starts VR when you press it. It has to be a real click. Browsers don't let a page put you in VR on its own.</p>
+<p>If it says <em>VR not supported</em> on a headset, look at the address first. It must start with <code>https</code>.</p>
+<h2>The rig</h2>
+<p>In VR you don't control the camera. The headset does, and it sets the position again on every frame. To move the player, you put the camera inside a group and move the group. Picture a cart: you can walk around on it, and the game can push the cart.</p>
+<pre data-from="vr" data-part="rig"></pre>
+<p>Everything attached to the player goes in the rig. If you forget to add the hands, they'll stay behind at the starting point when you move, which is funny once.</p>
+<h2>Hands</h2>
+<pre data-from="vr" data-part="hands"></pre>
+<p>three.js moves each grip to where the controller is. The hands here are just balls, but you can add any mesh to them.</p>
+<p>Don't assume that hand 0 is the left one. The order depends on which controller woke up first. When it matters, read <code>handedness</code> from the input source, which we do in the next lesson.</p>
+<h2>Touching things</h2>
+<pre data-from="vr" data-part="blocks"></pre>
+<p>This is the simplest test there is: compare a distance. <code>getWorldPosition</code> is important here, because <code>hand.position</code> is measured from the rig and not from the world.</p>
+<h2>Testing without a headset</h2>
+<p>Meta makes a free browser extension called <a href="https://github.com/meta-quest/immersive-web-emulator">Immersive Web Emulator</a>. It adds a pretend headset you can move with your mouse. It's great for finding crashes, but it can't tell you if something feels right. PrimalWeb's computer passed every emulator test while its keyboard sat right at eye level, and it took a person in a real headset to notice that nobody could press it.</p>
+<h2>Being kind to stomachs</h2>
+<ul>
+<li>Never shake or tilt the player's view. If you want drama, shake something else.</li>
+<li>Turn in steps of 30 degrees or so. Smooth turning makes many people sick.</li>
+<li>Fade to black when you teleport someone or load a map.</li>
+</ul>
+<h2>Try this</h2>
+<ul><li>Move the rig up slowly while you're in VR. That's a lift.</li><li>Make a block follow the hand that touches it.</li></ul>
+</main>
+</body>
+</html>

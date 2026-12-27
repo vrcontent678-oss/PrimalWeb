@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving with your arms | PrimalWeb Course</title>
+<meta name="description" content="The gorilla movement: push against the world and your body goes the other way.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Moving with your arms</h1>
+<p class="lead">This is the lesson most people come for. The trick behind it fits in one sentence: when your hand touches something, the hand stays where it is and your body moves instead.</p>
+<figure class="demo" data-demo="movement">The robot only swings its arms. All the walking comes from the code below.</figure>
+<h2>The idea</h2>
+<p>Stand in front of a table, put your hands on it and push down. The table doesn't move, so you go up. Now do that in VR. Your real hands go down through the virtual ground, because there's nothing there to stop them. The game sees that a hand is 20 cm too low, and it lifts the whole body by 20 cm so the hand sits on the surface again.</p>
+<p>That's all of it. Running, jumping and climbing come from the same rule. Push back and you go forward. Squeeze a trunk from both sides and pull down, and you climb.</p>
+<h2>What we keep track of</h2>
+<pre data-from="movement" data-part="body"></pre>
+<p>Each hand has two positions. <code>local</code> is where the real controller is. <code>anchor</code> is the spot in the world the hand is stuck to, or <code>null</code> when it's in the air.</p>
+<h2>Can the hand get there?</h2>
+<p>We draw a line from the head to the hand. If something is in the way, the hand has to stop there.</p>
+<pre data-from="movement" data-part="reach"></pre>
+<p>Starting at the head has a nice side effect: you can't reach through a wall, even if your real arm does.</p>
+<h2>The move itself</h2>
+<pre data-from="movement" data-part="move"></pre>
+<p>Read the line with <code>push.add(hand.anchor).sub(target)</code> a couple of times. It's the distance between where the hand should be and where it really went. Moving the rig by that amount puts the hand back on its anchor.</p>
+<p>With both hands down we use the average. Otherwise pushing with two hands would move you twice as far as your arms did.</p>
+<h3>Jumping</h3>
+<p>There is no jump button. While you push, the game remembers how fast your body moved over the last eight frames. When the hands let go, you keep that speed. <code>JUMP</code> makes it a bit stronger than real life, and <code>MAX_SPEED</code> stops people from launching themselves over the cliffs with one wild swing.</p>
+<p>Why eight frames and not just the last one? Hand tracking is slightly shaky. One bad frame would send you off in a random direction, and an average hides that.</p>
+<h2>Staying out of walls</h2>
+<pre data-from="movement" data-part="walls"></pre>
+<p>You know this part from the ball example. The body is a ball under the head, and it gets pushed out of whatever it touches.</p>
+<h2>Where the hands come from</h2>
+<pre data-from="movement" data-part="input"></pre>
+<p>The movement code never asks whether it's running in VR. It takes a head and two hands, and it doesn't care who moves them. The full game has the same kind of robot in <code>js/sim.js</code>, and it saves a lot of putting the headset on and taking it off.</p>
+<h2>Getting it to feel right</h2>
+<p>The code is short. The tuning takes much longer. These are the numbers PrimalWeb uses, from <code>js/config.js</code>:</p>
+<div class="scroll"><table><thead><tr><th>Setting</th><th>Value</th><th>If you change it</th></tr></thead><tbody>
+<tr><td>Gravity</td><td>9.8</td><td>Lower feels floaty and forgiving</td></tr>
+<tr><td>Jump multiplier</td><td>1.1</td><td>Past about 1.4, control goes away</td></tr>
+<tr><td>Top jump speed</td><td>6.5 m/s</td><td>Sets how far apart your trees can be</td></tr>
+<tr><td>Longest arm</td><td>1.5 m</td><td>Stops people from cheating with sticks</td></tr>
+<tr><td>Slowest push that counts</td><td>0.3 m/s</td><td>Without it, resting your hands makes you twitch</td></tr>
+</tbody></table></div>
+<p>One problem you'll run into: on a gentle slope, gravity pulls you a tiny bit downhill in every frame, so you creep along while standing still. The real game stops you completely when you're slow and the ground is nearly flat. The example leaves that out, so you can add it.</p>
+<h2>Try this</h2>
+<ul><li>Set <code>JUMP</code> to 1.6 and watch the robot.</li><li>Let one surface be ice: if the hand touches it, don't set an anchor.</li><li>Fix the slope problem described above.</li></ul>
+</main>
+</body>
+</html>

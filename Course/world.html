@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hills and trees | PrimalWeb Course</title>
+<meta name="description" content="Shape the ground with a height function and draw many trees cheaply.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Hills and trees</h1>
+<p class="lead">The whole map comes out of one small function: give it a spot, and it tells you how high the ground is there.</p>
+<figure class="demo" data-demo="world">Hills, 26 trees and a wall around the edge.</figure>
+<h2>One function for the ground</h2>
+<pre data-from="world" data-part="height"></pre>
+<p>Two sine waves of different lengths make hills that don't look like a repeating pattern. The <code>edge</code> part does nothing until you're 24 metres from the middle, then climbs steeply. That's the fence. Players would rather hit a cliff than an invisible wall.</p>
+<p>Writing it as a function pays off everywhere else. Need to stand a tree on the ground? Ask <code>height(x, z)</code>. Same for rocks, spawn points and signs. Change the hills and everything on them moves along.</p>
+<h2>Turning it into a mesh</h2>
+<p>Start with a flat grid of points and lift each one:</p>
+<pre data-from="world" data-part="ground"></pre>
+<p><code>computeVertexNormals</code> works out which way each bit of ground faces, which the light needs. Forget it and your hills will be lit as if they were flat.</p>
+<h2>Many trees, one draw</h2>
+<p>Asking the graphics card to draw something has a fixed cost, no matter how small the thing is. A few hundred separate trees can slow a headset down more than one huge mesh. An <code>InstancedMesh</code> sends the shape once, plus a list of places to put it.</p>
+<pre data-from="world" data-part="trees"></pre>
+<p>We also save <code>treeSpots</code>. The next lesson uses it to make the trunks solid.</p>
+<h2>Making it look good</h2>
+<p>The real maps use the same idea with more layers. If you want to go further, do it in this order, since each step helps more than the one after it:</p>
+<ol>
+<li><strong>Light and fog.</strong> A warm sun, a cool sky and fog the same colour as the horizon. This does more than any texture.</li>
+<li><strong>Textures with normal maps.</strong> A normal map fakes small bumps, so bark looks rough without extra triangles. <a href="https://polyhaven.com">Poly Haven</a> has free ones.</li>
+<li><strong>Uneven placement.</strong> Turn, scale and tilt every tree a little. Equal trees are the first thing people notice.</li>
+<li><strong>Noise instead of sine waves.</strong> Look up <em>value noise</em> or <em>simplex noise</em>. The game mixes several sizes of it, which is why the ground has both hills and small dips.</li>
+</ol>
+<p>In the game, the forest is in <code>js/world.js</code> and the beach is in <code>js/beach.js</code>.</p>
+<h2>Try this</h2>
+<ul><li>Add a crater in the middle using <code>Math.hypot(x, z)</code>.</li><li>Give each tree its own height. You'll need <code>Matrix4.compose</code> instead of <code>makeTranslation</code>.</li></ul>
+</main>
+</body>
+</html>

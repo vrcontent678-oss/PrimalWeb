@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The spectator camera | PrimalWeb Course</title>
+<meta name="description" content="A smooth free camera for PC and phone.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>The spectator camera</h1>
+<p class="lead">Most people who open your link won't have a headset. Give them something to do and they might stay to watch, record a video, or go and find one.</p>
+<figure class="demo" data-demo="spectator">Click the picture first, so the keyboard goes to the demo.</figure>
+<h2>Which device is this?</h2>
+<p>Don't guess from the browser's name. Ask what it can do:</p>
+<pre data-title="Checking the device">
+const vr = await navigator.xr?.isSessionSupported('immersive-vr').catch(() =&gt; false);
+const touch = matchMedia('(pointer: coarse)').matches;</pre>
+<p>If <code>vr</code> is true, show the Enter VR button. If not, start the spectator camera, with on-screen controls when <code>touch</code> is true.</p>
+<h2>Looking around</h2>
+<pre data-from="spectator" data-part="look"></pre>
+<p>The view is two numbers: <code>yaw</code> for left and right, <code>pitch</code> for up and down. Pitch stops just short of straight up, because past that point the world flips over.</p>
+<p>Pointer events cover the mouse and fingers with the same code. <code>setPointerCapture</code> keeps the drag going when the pointer leaves the window.</p>
+<h2>Flying</h2>
+<pre data-from="spectator" data-part="fly"></pre>
+<p>The camera feels smooth because of the <code>lerp</code> line. The keys set the speed you <em>want</em>, and the real speed moves towards it. The <code>Math.exp</code> part makes that take the same time at any frame rate. You'll see this pattern all over the game, so it's worth learning by heart:</p>
+<pre data-title="Smoothing that ignores frame rate">value += (goal - value) * (1 - Math.exp(-dt * speed));</pre>
+<p>Use <code>e.code</code> and not <code>e.key</code> for movement. <code>KeyW</code> means the key in that place on the keyboard, so it also works for someone in France, where that key says Z.</p>
+<h2>Following a player</h2>
+<p>A chase camera uses the same smoothing: pick a point behind and above the player, and glide towards it. Shoot a ray from the player to the camera first, and if a wall is in the way, bring the camera in front of it. The game has eight camera modes in <code>js/camera.js</code>, and nearly all of them are a different answer to "which point do I glide towards?"</p>
+<h2>Try this</h2>
+<ul><li>Let the mouse wheel change the flying speed.</li><li>Make a camera that circles the middle of the map while always looking at it.</li></ul>
+</main>
+</body>
+</html>

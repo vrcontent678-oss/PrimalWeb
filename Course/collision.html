@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Making things solid | PrimalWeb Course</title>
+<meta name="description" content="Fast collision against the whole map with a BVH.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Making things solid</h1>
+<p class="lead">So far the map is only a picture. To stand on it or climb it, the game has to answer one question very fast: what is the closest piece of the world to this point?</p>
+<figure class="demo" data-demo="collision">Balls landing on the hills and bouncing off trunks. Click to add more.</figure>
+<h2>Why not a physics engine?</h2>
+<p>A full physics engine simulates things pushing each other around. This kind of game has exactly one moving body, yours, and it follows its own odd rules. A closest-point search is smaller, quicker, and easier to fix when it feels wrong.</p>
+<h2>One mesh for everything solid</h2>
+<p>The ground alone has almost 29,000 triangles. Checking all of them for every hand on every frame would be far too slow. A BVH (bounding volume hierarchy) sorts them into boxes inside boxes, so a search can skip nearly everything after looking at a few. The <code>three-mesh-bvh</code> library builds it for us.</p>
+<pre data-from="collision" data-part="solid"></pre>
+<p>Notice that the leaves aren't in the list. You decide what's solid, and it doesn't have to match what's visible. Often it shouldn't. In PrimalWeb the computer's keyboard used to be solid, and it stopped players' hands five centimetres before their fingers reached the keys. Taking it out of this list was half of the fix.</p>
+<h2>Pushing a ball out</h2>
+<pre data-from="collision" data-part="pushout"></pre>
+<p>If the closest point is nearer than the ball's radius, they overlap. The direction from that point to the ball's centre is the way out, and it's called the <em>normal</em>. On flat ground it points straight up, and on a trunk it points sideways. We keep it, because the next step needs it.</p>
+<h2>Bouncing</h2>
+<pre data-from="collision" data-part="balls"></pre>
+<p><code>velocity.dot(normal)</code> tells you how much of the speed goes into the surface. Take away exactly that much and the ball slides along it. Take away more and it bounces. The same line keeps a gorilla from sinking into the ground, and it will come back in the movement lesson.</p>
+<h2>Small steps</h2>
+<p>A fast ball could be above the ground in one frame and below it in the next, without ever touching it. Running the simulation in small steps of equal size prevents that, and makes it behave the same on every computer.</p>
+<pre data-from="collision" data-part="fixed"></pre>
+<p>The <code>Math.min(0.1, …)</code> is for when somebody switches tabs for a minute. Without it, the game would try to catch up on thousands of steps at once and freeze.</p>
+<p>For hands, the real game goes one step further and slides a ball along its whole path, so even a very fast slap can't pass through a wall. That's <code>sphereCast</code> in <code>js/collision.js</code>.</p>
+<h2>Try this</h2>
+<ul><li>Change the bounce from <code>-1.5</code> to <code>-1.95</code>, then to <code>-1</code>.</li><li>Make the leaves solid too. You need to add <code>crown</code> shapes to <code>solids</code>, and there's a catch: an icosahedron has no index. The console will tell you.</li></ul>
+</main>
+</body>
+</html>

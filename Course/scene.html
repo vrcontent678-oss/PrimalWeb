@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your first scene | PrimalWeb Course</title>
+<meta name="description" content="Draw a lit, spinning box with three.js.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Your first scene</h1>
+<p class="lead">A 3D game needs a scene to hold things, a camera to look at them, and a renderer to turn that into pixels sixty or more times a second.</p>
+<figure class="demo" data-demo="scene">A box on a round floor.</figure>
+<h2>Scene, camera, renderer</h2>
+<pre data-from="scene" data-part="setup"></pre>
+<p>One unit in three.js is one metre. In a normal game that's a habit. In VR it's a rule, because a table that is 3 units tall really will tower over the player.</p>
+<p>The four camera numbers are the field of view in degrees, the shape of the picture, and the nearest and farthest distance it can see. Near is set to 5 cm so your own hands don't disappear when you hold them close to your face.</p>
+<p>Phones often have very dense screens, so <code>setPixelRatio</code> is capped at 2. Going higher costs a lot of speed for a difference you can hardly see.</p>
+<h2>Adding things</h2>
+<p>Anything you can see is a <em>mesh</em>: a shape (geometry) with a surface (material).</p>
+<pre data-from="scene" data-part="things"></pre>
+<p>Y points up. X goes right, and negative Z goes away from you. That last one feels backwards at first, so expect to get it wrong a few times.</p>
+<p>A roughness of 1 is dry and matte, like soil. Near 0 it's shiny, like a wet stone. Most things in a forest sit between 0.8 and 1.</p>
+<h2>Light</h2>
+<pre data-from="scene" data-part="light"></pre>
+<p>With only a sun, every shaded side would be pure black. Outside, shadows are filled in by light from the sky and light bouncing off the ground. <code>HemisphereLight</code> fakes both: a blue tint from above, a brown one from below.</p>
+<h2>The loop</h2>
+<pre data-from="scene" data-part="loop"></pre>
+<p><code>getDelta()</code> is the time since the last frame, in seconds. Multiply every movement by it. If you turn the box by a fixed amount per frame, it spins twice as fast on a 120 Hz headset as on a 60 Hz monitor.</p>
+<p>Use <code>setAnimationLoop</code> and not <code>requestAnimationFrame</code>. They look the same on a flat screen, but only the first one keeps running inside a headset.</p>
+<h2>Try this</h2>
+<ul><li>Move the sun low, to <code>(4, 1, 2)</code>, and make it orange.</li><li>Add a second box on top of the first. What does its <code>position.y</code> have to be?</li><li>Remove the <code>HemisphereLight</code> and look at the dark side of the box.</li></ul>
+</main>
+</body>
+</html>

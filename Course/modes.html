@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game modes | PrimalWeb Course</title>
+<meta name="description" content="Decide who makes the rules, then write Infection.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Game modes</h1>
+<p class="lead">Two players each think they caught the other first. Who's right? Before you write any rules, decide who gets to be the judge.</p>
+<figure class="demo" data-demo="infection">Eight bots play Infection. Orange ones have been caught.</figure>
+<h2>One host</h2>
+<p>With Photon there's no game server that knows your rules, so one of the players does the job. Photon already picks one, called the master client, and picks another if they leave. Only the host runs the rules. Everyone else shows what the host says.</p>
+<h2>Keep the state small</h2>
+<pre data-from="infection" data-part="state"></pre>
+<p><code>state</code> is the whole round: what's happening, who has been caught and when it started. When anything changes, the host sends all of it again. You could send only the change, but then somebody who joins late or misses a message has the wrong picture, and those bugs are miserable to track down.</p>
+<h2>The referee</h2>
+<pre data-from="infection" data-part="referee"></pre>
+<p>Call it on a timer, a few times a second, and not from your drawing loop. PrimalWeb got this wrong at first. Browsers stop drawing a tab you can't see, so when the host switched tabs, the round froze for the whole room.</p>
+<h2>Checking a catch</h2>
+<pre data-from="infection" data-part="judge"></pre>
+<p>The player who does the catching reports it, because on their screen the hand really did touch. The host then checks that it makes sense. Be generous with the distance in a real game. Both players have moved on by the time the message arrives, so PrimalWeb accepts anything under 3.5 metres.</p>
+<h2>Floor is Lava</h2>
+<p>A different mode, but it has the same shape. The host announces when the round began, and every player works out the height of the lava alone:</p>
+<pre data-title="The idea, shortened">
+const seconds = now - roundStart - COUNTDOWN;
+const progress = Math.min(1, Math.max(0, seconds / RISE_TIME));
+const lavaY = LOW + (HIGH - LOW) * progress;
+
+if (hands.some((h) =&gt; h.y &lt; lavaY)) tellHost('burned');</pre>
+<p>Sending the lava's height on every frame would be a waste. Send when it started, and everyone gets the same answer.</p>
+<p>Clocks on different computers don't agree, so don't send a time of day. The game sends how many seconds the round has been running, and each player counts on from there. You'll find it in <code>js/game.js</code>.</p>
+<h2>Try this</h2>
+<ul><li>Write classic tag: one player is it, and passes it on. You only need to change <code>judge</code>.</li><li>Stop someone from tagging back for two seconds.</li><li>Make caught bots slower and see who wins.</li></ul>
+</main>
+</body>
+</html>

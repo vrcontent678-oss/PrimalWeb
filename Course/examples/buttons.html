@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example: a button panel</title>
+<style>body { margin: 0; overflow: hidden; background: #9fb8c4; font: 15px system-ui, sans-serif; } canvas { display: block; touch-action: none; } #tip { position: fixed; left: 12px; top: 12px; margin: 0 12px 0 0; padding: 6px 10px; color: #fff; background: rgb(0 0 0 / .55); border-radius: 6px; pointer-events: none; }</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<p id="tip">Move to aim the finger, hold to push it in</p>
+<script type="module">
+import * as THREE from 'three';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#d8dccb');
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 20);
+camera.position.set(0.28, 0.34, 0.62);
+camera.lookAt(0, 0, 0.02);
+const sun = new THREE.DirectionalLight('#fff', 2.5);
+sun.position.set(1, 2, 2);
+scene.add(sun, new THREE.HemisphereLight('#fff', '#8a8a70', 1.6));
+
+// #part panel
+const KEYS = ['1', '2', '3', '4', '5', '6'], SIZE = 0.1;
+const art = document.createElement('canvas');
+art.width = 768; art.height = 512;
+const texture = new THREE.CanvasTexture(art);
+texture.colorSpace = THREE.SRGBColorSpace;
+
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 3, SIZE * 2), new THREE.MeshBasicMaterial({ map: texture }));
+panel.rotation.x = -0.6;
+scene.add(panel);
+
+// x and y are measured from the middle of the panel, in metres
+function keyAt(x, y) {
+  const column = Math.floor(x / SIZE + 1.5), row = Math.floor(1 - y / SIZE);
+  return column >= 0 && column < 3 && row >= 0 && row < 2 ? row * 3 + column : -1;
+}
+// #end
+
+let typed = '';
+function draw(aimed, down) {
+  const g = art.getContext('2d');
+  g.fillStyle = '#23251f'; g.fillRect(0, 0, 768, 512);
+  g.font = '600 110px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  KEYS.forEach((k, i) => {
+    const x = i % 3 * 256, y = Math.floor(i / 3) * 256;
+    g.fillStyle = i === down ? '#8ea34c' : i === aimed ? '#f0d98a' : '#e6dcc2';
+    g.beginPath(); g.roundRect(x + 12, y + 12, 232, 232, 30); g.fill();
+    g.fillStyle = '#23251f'; g.fillText(k, x + 128, y + 136);
+  });
+  texture.needsUpdate = true;
+}
+
+const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.12, 8, 16).rotateX(Math.PI / 2).translate(0, 0, 0.076), new THREE.MeshStandardMaterial({ color: '#2a2320', roughness: 0.6 }));
+panel.add(finger); // the finger's origin is its tip
+
+// #part press
+const PRESS = 0.012, RELEASE = 0.03;
+let armed = false;
+
+// tip is the fingertip in the panel's own space: z is the distance in front of it
+function touch(tip) {
+  const key = keyAt(tip.x, tip.y);
+  let pressed = -1;
+  if (tip.z < PRESS) {
+    if (armed && key >= 0) pressed = key;
+    armed = false;            // one press per poke
+  } else if (tip.z > RELEASE) {
+    armed = true;             // the finger came back out, ready again
+  }
+  return { key: tip.z < 0.15 ? key : -1, pressed };
+}
+// #end
+
+const aim = new THREE.Vector2(), hit = new THREE.Raycaster(), tip = new THREE.Vector3(0, 0, 0.12);
+const plane = new THREE.Plane(), spot = new THREE.Vector3();
+let holding = false, down = -1, downUntil = 0, seen = '';
+const track = (e) => aim.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+addEventListener('pointermove', track);
+addEventListener('pointerdown', (e) => { track(e); holding = true; });
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { holding = false; });
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+renderer.setAnimationLoop((time) => {
+  panel.updateMatrixWorld();
+  plane.setFromNormalAndCoplanarPoint(spot.set(0, 0, 1).applyQuaternion(panel.quaternion), panel.position);
+  hit.setFromCamera(aim, camera);
+  if (hit.ray.intersectPlane(plane, spot)) { panel.worldToLocal(spot); tip.x = spot.x; tip.y = spot.y; }
+  tip.z += ((holding ? 0 : 0.09) - tip.z) * 0.25;
+  const { key, pressed } = touch(tip);
+  if (pressed >= 0) { typed = (typed + KEYS[pressed]).slice(-10); document.getElementById('tip').textContent = 'Typed: ' + typed; down = pressed; downUntil = time + 160; }
+  if (time > downUntil) down = -1;
+  if (seen !== key + ':' + down) { seen = key + ':' + down; draw(key, down); }
+  finger.position.copy(tip);
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

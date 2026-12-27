@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buttons you can poke | PrimalWeb Course</title>
+<meta name="description" content="Panels that react to a finger, one press at a time.">
+<link rel="stylesheet" href="course.css?v=1">
+</head>
+<body>
+<script src="course.js?v=1"></script>
+<main id="content">
+<h1>Buttons you can poke</h1>
+<p class="lead">In VR there's no mouse, so a button is just a flat place in the air. Knowing when a finger has pressed it, and only once, is trickier than it sounds.</p>
+<figure class="demo" data-demo="buttons">Move to aim, then hold the mouse button or your finger to push it in.</figure>
+<h2>Six keys, one picture</h2>
+<p>You could make every key its own object. It's simpler to draw the whole panel on a canvas, use it as a texture on one flat mesh, and work out which key is where with a bit of maths.</p>
+<pre data-from="buttons" data-part="panel"></pre>
+<h2>Think in the panel's space</h2>
+<p>The panel is tilted, which makes the maths ugly in world coordinates. So don't use them. <code>panel.worldToLocal(point)</code> gives you the same point measured from the panel: X and Y tell you which key, and Z is how far in front of it the finger is. Now the panel can hang at any angle and the code stays the same.</p>
+<h2>One poke, one press</h2>
+<p>The first version most people write is "if the finger is behind the surface, press". At 90 frames a second, a short poke types the letter fifteen times.</p>
+<pre data-from="buttons" data-part="press"></pre>
+<p>The finger has to come back out past 3 cm before it can press again. There are two distances on purpose. With only one, a finger resting right at the edge would shake back and forth across it and press over and over.</p>
+<h2>Three mistakes from the real game</h2>
+<p>PrimalWeb's computer and camera tablet share this code, in <code>js/touch.js</code>. The first version was almost impossible to use, for reasons worth knowing:</p>
+<ul>
+<li><strong>The fingertip was in the wrong place.</strong> The code checked a point 4 cm behind where the finger was drawn. Always measure from the hand people can see.</li>
+<li><strong>The keyboard was at eye level.</strong> A gorilla's eyes are only 57 cm above the ground. Sit in your game at the player's height before you place anything.</li>
+<li><strong>Nothing showed what you were about to hit.</strong> Now the key under your finger glows before you touch it, so you can still move over if it's the wrong one.</li>
+</ul>
+<h2>Try this</h2>
+<ul><li>Add a third row with a delete key.</li><li>Set <code>RELEASE</code> to the same value as <code>PRESS</code> and see what happens when you press slowly.</li></ul>
+</main>
+</body>
+</html>
