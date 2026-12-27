@@ -9,7 +9,7 @@ export const CONFIG = {
   photonRegion: 'us',
 
   // Players only meet players on the same version. Change it when an update breaks old clients.
-  gameVersion: '1.1',
+  gameVersion: '1.2',
 
   // People per room, spectators included.
   maxPlayers: 10,
@@ -30,6 +30,10 @@ export const CONFIG = {
     velocityLimit: 0.3,     // pushes slower than this don't launch you
   },
 
-  // Seconds between everyone being caught and the next infection round.
+  // Seconds between the end of a round and the next one (Infection and Floor is Lava).
   roundBreak: 6,
+
+  // Floor is Lava: seconds to climb before the lava comes, then how long you have to survive it.
+  lavaCountdown: 12,
+  lavaRound: 60,
 };

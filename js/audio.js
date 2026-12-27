@@ -33,6 +33,15 @@ export class Sound {
     s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 700 + 1900 * k * (0.7 + Math.random() * 0.6); this.env(g, 0.55 * k, 0.09); s.connect(f).connect(g).connect(pan); s.start(t, Math.random(), 0.12);
     o.frequency.setValueAtTime(150 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.09); this.env(h, 0.7 * k, 0.12); o.connect(h).connect(pan); o.start(t); o.stop(t + 0.14); o.onended = () => pan.disconnect();
   }
+  key(p) { if (this.ctx.state !== 'running') return; const n = this.at(p); this.hiss(n, 'bandpass', 3400, 1800, 0.03, [[0.002, 0.7]], 2); this.tone(n, 'square', [1150, 900], 0.045, 0.08); setTimeout(() => n.disconnect(), 300); }
+  alarm() { if (this.ctx.state === 'running') for (const d of [0, 0.32, 0.64]) this.tone(this.out, 'square', [520, 740], 0.24, 0.07, d); }
+  cheer() { if (this.ctx.state === 'running') [523, 659, 784, 1047].forEach((f, i) => this.tone(this.out, 'triangle', [f, f], 0.3, 0.16, i * 0.11)); }
+  burn(p) { if (this.ctx.state !== 'running') return; const n = this.at(p); this.hiss(n, 'highpass', 5200, 1400, 1.3, [[0.03, 0.8], [0.5, 0.3]]); this.tone(n, 'sawtooth', [210, 60], 0.5, 0.35); setTimeout(() => n.disconnect(), 2000); }
+  lava(level) { // a low bubbling roar, louder the closer you are
+    if (!this.started) return; const c = this.ctx;
+    if (!this.roar) { if (level <= 0) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = this.roar = c.createGain(), l = c.createOscillator(), d = c.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.35; f.type = 'lowpass'; f.frequency.value = 210; l.frequency.value = 2.3; d.gain.value = 70; l.connect(d).connect(f.frequency); g.gain.value = 0; s.connect(f).connect(g).connect(this.out); s.start(); l.start(); }
+    this.roar.gain.setTargetAtTime(level * 0.55, c.currentTime, 0.3);
+  }
   tagged(p) {
     if (this.ctx.state !== 'running') return;
     const c = this.ctx, t = c.currentTime, pan = this.at(p);

@@ -4,12 +4,14 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp, lerp, smooth, noise, fbm } from './util.js';
 import { Collision } from './collision.js';
+import { planTunnel, buildTunnel, tunnelSigns } from './tunnel.js';
+import { computerSolids } from './computer.js';
 
 const POND = { x: 19, z: -15, r: 11, level: -0.55 };
 export const SUN = new THREE.Vector3(0.55, 0.62, 0.42).normalize();
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function groundHeight(x, z) {
+function rawGround(x, z) {
   const r = Math.hypot(x, z);
   let h = fbm(x * 0.045 + 9, z * 0.045 + 3, 4, 0, 0, 5) * 3.2 + fbm(x * 0.3, z * 0.3, 3, 0, 0, 8) * 0.28;
   h += 1.6 * Math.exp(-r * r / 70);
@@ -21,6 +23,9 @@ export function groundHeight(x, z) {
   h += smooth(48, 52, rim) * fbm(x * 0.5, z * 0.5, 3, 0, 0, 91) * 1.6;
   return h;
 }
+
+const TUNNEL = planTunnel(rawGround, { angle: 2.12, mouth: 36, length: 17, to: 'beach', label: 'Beach' }), COMPUTER = [-1.4, 9.2];
+export const groundHeight = (x, z) => TUNNEL.carve(rawGround(x, z), x, z);
 
 // World-space triplanar PBR: rock everywhere, ground cover blended in from vertex data or from the slope.
 export function layeredMaterial(T, terrain) {
@@ -243,6 +248,8 @@ export async function buildForest(scene, renderer, T, opts) {
   place(34, 8, 45, 6.2, () => ({ r: lerp(0.34, 0.68, R()), h: lerp(12, 19, R()) }));
   place(opts.low ? 34 : 60, 58, 84, 4.8, () => ({ r: lerp(0.35, 0.6, R()), h: lerp(11, 17, R()), far: true }));
 
+  for (let i = trees.length - 1; i > 0; i--) if (TUNNEL.near(trees[i].x, trees[i].z, 1.2) || Math.hypot(trees[i].x - COMPUTER[0], trees[i].z - COMPUTER[1]) < 3) trees.splice(i, 1);
+
   // ── terrain ──
   const size = 184, seg = opts.low ? 184 : 230, terrain = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
   const tp = terrain.attributes.position, blend = new Float32Array(tp.count * 2);
@@ -251,13 +258,14 @@ export async function buildForest(scene, renderer, T, opts) {
   const occlusion = (x, z) => { let o = 1; for (const t of trees) { const d = Math.hypot(t.x - x, t.z - z); if (d < 6) o *= 1 - 0.55 * Math.exp(-Math.max(0, d - t.r) / 0.9); } return o; };
   paint(terrain, (x, y, z) => {
     const d = Math.hypot(x - POND.x, z - POND.z), wet = d < 13 ? smooth(POND.level - 0.1, POND.level + 0.35, y) : 1;
-    return occlusion(x, z) * lerp(0.38, 1, wet);
+    return occlusion(x, z) * lerp(0.38, 1, wet) * TUNNEL.shade(x, z);
   });
   for (let i = 0; i < tp.count; i++) {
     const x = tp.getX(i), z = tp.getZ(i), ny = terrain.attributes.normal.getY(i);
     blend[i * 2] = 1 - smooth(0.6, 0.86, ny);
     let near = 0; for (const t of trees) near = Math.max(near, 1 - clamp((Math.hypot(t.x - x, t.z - z) - t.r) / 3.2));
-    const path = Math.abs(noise(x * 0.05 + 4, z * 0.05, 0, 0, 55)) < 0.07 ? 0.75 : 0;
+    const tx = TUNNEL.dx * TUNNEL.mouth - 3, tz = TUNNEL.dz * TUNNEL.mouth - 11, tk = clamp(((x - 3) * tx + (z - 11) * tz) / (tx * tx + tz * tz)), trail = Math.hypot(x - 3 - tx * tk, z - 11 - tz * tk) + noise(x * 0.3, z * 0.3, 0, 0, 8) * 0.8;
+    const path = trail < 1.3 || TUNNEL.shade(x, z) < 1 ? 1.1 : Math.abs(noise(x * 0.05 + 4, z * 0.05, 0, 0, 55)) < 0.07 ? 0.75 : 0;
     blend[i * 2 + 1] = clamp(near * 0.9 + path + fbm(x * 0.12, z * 0.12, 3, 0, 0, 14) * 0.9 + 0.12);
   }
   terrain.setAttribute('blend', new THREE.BufferAttribute(blend, 2));
@@ -310,10 +318,12 @@ export async function buildForest(scene, renderer, T, opts) {
   await step('Placing rocks');
 
   // ── rocks ──
-  const rocks = [], rock = (x, z, s, sink, squash) => rocks.push(makeRock(R, opts.low, groundHeight, x, z, s, sink, squash));
+  const rocks = [], rock = (x, z, s, sink, squash) => !TUNNEL.near(x, z, s) && Math.hypot(x - COMPUTER[0], z - COMPUTER[1]) > 2 + s && rocks.push(makeRock(R, opts.low, groundHeight, x, z, s, sink, squash));
   for (const [x, z, s, sq] of [[-14, 6, 3.6, 1.1], [-18, 8.5, 2.6, 0.9], [-12.5, 10, 1.7, 0.8], [15, 21, 3.4, 1.2], [18.5, 18.5, 2.2, 0.8], [-6, -21, 4, 1], [-1.5, -24, 2.7, 1.2], [31, -4, 3.8, 1.1], [-30, -22, 4.4, 1], [-33, 14, 4, 1.25], [8, 34, 4.2, 1], [30, 28, 4.6, 1.1], [12, -36, 4.4, 1.2]]) rock(x, z, s, 0.3, sq);
   for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283 + R() * 0.3, d = POND.r - 1.3 + R() * 2; rock(POND.x + Math.cos(a) * d, POND.z + Math.sin(a) * d, lerp(0.35, 1.1, R()), 0.4, 0.7); }
   for (let i = 0; i < 34; i++) { const a = R() * 6.283, d = lerp(7, 47, Math.sqrt(R())); const x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.hypot(x - 3, z - 11) > 4) rock(x, z, lerp(0.3, 1.3, R() * R()), 0.42, 0.75); }
+  for (const [d, s, k] of [[13, -2.4, 2.4], [14.5, 2.2, 2.6], [16.5, -0.4, 2.8], [18.5, -2.6, 2.6], [18.5, 2.4, 2.8]]) { const p = TUNNEL.at(TUNNEL.mouth + d, 0, s); rocks.push(makeRock(R, opts.low, () => TUNNEL.floor + 5.1, p.x, p.z, k, 0.35, 0.8)); }
+  solids.push(...buildTunnel(root, TUNNEL, layeredMaterial(T, false), null, [0.62, 0.86, 1]));
   const rockGeo = mergeGeometries(rocks), rockMesh = new THREE.Mesh(rockGeo, layeredMaterial(T, false));
   rockMesh.castShadow = rockMesh.receiveShadow = true;
   root.add(rockMesh); solids.push(rockGeo);
@@ -337,6 +347,7 @@ export async function buildForest(scene, renderer, T, opts) {
   const boardPos = V(3, groundHeight(3, 7.2), 7.2);
   for (const s of [-1.05, 1.05]) wood.push(box(0.13, 2.1, 0.13, plankM(boardPos.x + s, boardPos.y + 0.8, boardPos.z, 0), 0.8));
   wood.push(box(2.4, 1.3, 0.07, plankM(boardPos.x, boardPos.y + 1.15, boardPos.z, 0), 0.75));
+  tunnelSigns(root, TUNNEL, wood, box, groundHeight, [6.7, 10.2]);
   const woodGeo = mergeGeometries([...wood, ...shelf, ...ropes.map((g) => paint(g, () => 0.8))]);
   const woodMesh = new THREE.Mesh(woodGeo, packedMaterial(T.wood));
   woodMesh.castShadow = woodMesh.receiveShadow = true;
@@ -383,7 +394,7 @@ export async function buildForest(scene, renderer, T, opts) {
     const a = R() * 6.283, d = Math.sqrt(R()) * 51, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (fbm(x * 0.12, z * 0.12, 3, 0, 0, 14) + (R() - 0.5) * 0.5 > 0.24 || Math.abs(noise(x * 0.05 + 4, z * 0.05, 0, 0, 55)) < 0.05) continue;
     const y = groundHeight(x, z), slope = Math.abs(groundHeight(x + 0.4, z) - y) + Math.abs(groundHeight(x, z + 0.4) - y);
-    if (slope > 0.42 || (Math.hypot(x - POND.x, z - POND.z) < 13 && y < POND.level + 0.1)) continue;
+    if (slope > 0.42 || (TUNNEL.near(x, z, -1) && TUNNEL.along(x, z) > TUNNEL.mouth - 1) || Math.hypot(x - COMPUTER[0], z - COMPUTER[1]) < 0.9 || (Math.hypot(x - POND.x, z - POND.z) < 13 && y < POND.level + 0.1)) continue;
     const key = `${Math.floor(x / 17)},${Math.floor(z / 17)}`, s = lerp(0.14, opts.low ? 0.3 : 0.4, R() * R() + 0.1);
     if (!chunks.has(key)) chunks.set(key, []);
     chunks.get(key).push([new THREE.Matrix4().compose(V(x, y - 0.03, z), q.setFromEuler(e.set((R() - 0.5) * 0.3, R() * 6.28, (R() - 0.5) * 0.3)).clone(), V(1.2, s, 1.2)), col.setHSL(lerp(0.2, 0.27, R()), lerp(0.45, 0.62, R()), lerp(0.09, 0.16, R())).toArray()]);
@@ -431,10 +442,11 @@ export async function buildForest(scene, renderer, T, opts) {
   await step('Building collision');
 
   let grassK = 1;
+  const computer = { pos: V(COMPUTER[0], groundHeight(...COMPUTER), COMPUTER[1]), yaw: 1.09 }; solids.push(...computerSolids(computer));
   const collision = new Collision(solids);
   const spawns = Array.from({ length: 10 }, (_, i) => { const a = i * 0.62 + 0.4, x = 3 + Math.cos(a) * 2.4, z = 11.5 + Math.sin(a) * 1.8; return V(x, groundHeight(x, z) + 0.9, z); });
   return {
-    root, collision, sun, spawns, setBoard, trees, decks, main, radius: 74, view: [V(9, 6, 19), V(0, 5, 0)],
+    root, collision, sun, spawns, setBoard, trees, decks, main, radius: 74, tunnel: TUNNEL, computer, lava: { from: -3.6, to: g0 + 2.7 }, view: [V(7.5, 3.6, 17), V(-0.5, 2.6, 5)],
     surface: (p) => (Math.hypot(p.x - POND.x, p.z - POND.z) < POND.r + 1 && p.y < POND.level + 0.06 ? 'water' : 'ground'),
     grassDensity(k) { grassK = k; },
     update(t, eye) {

@@ -14,6 +14,7 @@ export class Collision {
       c.setIndex(g.index ? Array.from(g.index.array) : Array.from({ length: g.attributes.position.count }, (_, i) => i));
       return c;
     });
+    this.floor = null; // height of a walkable flat surface, used on lava
     this.bvh = new MeshBVH(mergeGeometries(parts));
   }
 
@@ -26,7 +27,8 @@ export class Collision {
     let t = 0;
     for (let i = 0; i < 40; i++) {
       _p.copy(origin).addScaledVector(_d, t);
-      const c = this.bvh.closestPointToPoint(_p, _target, 0, radius + (len - t) + 0.01);
+      let c = this.bvh.closestPointToPoint(_p, _target, 0, radius + (len - t) + 0.01);
+      if (this.floor !== null && _d.y < 0) { const up = Math.max(1e-5, _p.y - this.floor); if (!c || up < c.distance) { c = _target; c.point.set(_p.x, _p.y - up, _p.z); c.distance = up; } }
       if (!c) { t = len; break; }
       const gap = c.distance - radius;
       if (gap < SKIN) {
@@ -43,6 +45,7 @@ export class Collision {
 
   // Pushes a sphere out of the world; returns the push distance and leaves the direction in `out`.
   pushOut(pos, radius, out) {
+    if (this.floor !== null && pos.y - this.floor < radius) { out.set(0, 1, 0); return Math.min(0.12, radius - (pos.y - this.floor)); }
     const c = this.bvh.closestPointToPoint(pos, _target, 0, radius);
     if (!c || c.distance >= radius || c.distance < 1e-6) return 0;
     out.copy(pos).sub(c.point).divideScalar(c.distance);

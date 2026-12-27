@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp, lerp, smooth, noise, fbm } from './util.js';
 import { Collision } from './collision.js';
+import { planTunnel, buildTunnel, tunnelSigns } from './tunnel.js';
+import { computerSolids } from './computer.js';
 import { V, SUN, layeredMaterial, packedMaterial, paint, tube, box, makeSky, makeRock, makeBoard, carpentry, foliage, grassGeometry } from './world.js';
 
 const EDGE = -37; // the buoy line: as far out as you can go
 const inland = (x, z) => z + 14 + noise(x * 0.045, 2.5, 0, 0, 21) * 5 + noise(x * 0.16, 7, 0, 0, 22) * 1.2; // metres from the waterline
 
-export function beachHeight(x, z) {
+function rawBeach(x, z) {
   const s = inland(x, z), r = Math.hypot(x, z);
   let h = s > 0 ? Math.min(s, 14) * 0.035 + smooth(1, 17, s) * 1.1 + smooth(5, 22, s) * (fbm(x * 0.06 + 3, z * 0.06, 3, 0, 0, 23) * 2.4 + 0.4) : Math.max(-0.42, s * 0.05);
   h -= smooth(37, 58, -z) * 6;
@@ -16,6 +18,9 @@ export function beachHeight(x, z) {
   h += open * (smooth(49, 53.5, rim) * (9 + noise(x * 0.08, z * 0.08, 0, 0, 12) * 3) + smooth(53, 61, rim) * 4 + smooth(48, 52, rim) * fbm(x * 0.5, z * 0.5, 3, 0, 0, 91) * 1.6);
   return h;
 }
+
+const TUNNEL = planTunnel(rawBeach, { angle: 1.68, mouth: 35, length: 17, to: 'forest', label: 'Forest' }), COMPUTER = [-1.4, 9.2];
+export const beachHeight = (x, z) => TUNNEL.carve(rawBeach(x, z), x, z);
 
 function seaMaterial(T, wind) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.09, transparent: true, depthWrite: false, normalMap: T.water.normal, envMapIntensity: 2.2 });
@@ -57,7 +62,7 @@ export async function buildBeach(scene, renderer, T, opts) {
   for (let i = 0; i < tp.count; i++) blend[i * 2] = 1 - smooth(0.62, 0.86, terrain.attributes.normal.getY(i));
   terrain.setAttribute('blend', new THREE.BufferAttribute(blend, 2));
   const col = new Float32Array(tp.count * 3);
-  for (let i = 0; i < tp.count; i++) { const y = tp.getY(i), wet = lerp(0.52, 1, smooth(0.03, 0.3, y + noise(tp.getX(i) * 0.4, tp.getZ(i) * 0.4, 0, 0, 5) * 0.06)), rock = blend[i * 2]; col.set([wet * lerp(1, 1.25, rock), wet * lerp(1, 1.06, rock), wet * lerp(1, 0.86, rock)], i * 3); }
+  for (let i = 0; i < tp.count; i++) { const y = tp.getY(i), wet = lerp(0.52, 1, smooth(0.03, 0.3, y + noise(tp.getX(i) * 0.4, tp.getZ(i) * 0.4, 0, 0, 5) * 0.06)), rock = blend[i * 2]; const dim = TUNNEL.shade(tp.getX(i), tp.getZ(i)); col.set([wet * dim * lerp(1, 1.25, rock), wet * dim * lerp(1, 1.06, rock), wet * dim * lerp(1, 0.86, rock)], i * 3); }
   terrain.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const ground = new THREE.Mesh(terrain, layeredMaterial(sandy, true)); ground.receiveShadow = ground.castShadow = true; root.add(ground); solids.push(terrain);
 
@@ -73,7 +78,7 @@ export async function buildBeach(scene, renderer, T, opts) {
 
   // ── palms ──
   const decks = [[-8, 4, 3.4, 2.6], [4, 0, 4.4, 2.5], [15, 8, 3.8, 2.6], [10, 22, 5, 2.7], [-6, 23, 4.2, 2.6], [-19, 14, 5.2, 2.6]].map(([x, z, y, r]) => ({ x, z, r, y: H(x, z) + y }));
-  const wreck = { x: -21, z: -9 }, keep = [[3, 11, 5], [wreck.x, wreck.z, 9], [22, -4, 4.5], [8, -8, 4], ...decks.map((d) => [d.x, d.z, d.r + 1.2])];
+  const wreck = { x: -21, z: -9 }, keep = [[3, 11, 5], [...COMPUTER, 2.6], ...[28, 32, 36, 40, 44, 48].map((d) => [TUNNEL.dx * d, TUNNEL.dz * d, 5]), [wreck.x, wreck.z, 9], [22, -4, 4.5], [8, -8, 4], ...decks.map((d) => [d.x, d.z, d.r + 1.2])];
   const palms = [], add = (count, ok) => { for (let n = 0, tries = 0; n < count && tries < 5000; tries++) { const x = (R() - 0.5) * 150, z = lerp(-12, 76, R()); if (!ok(x, z, Math.hypot(x, z)) || keep.some(([a, b, d]) => Math.hypot(a - x, b - z) < d) || palms.some((p) => Math.hypot(p.x - x, p.z - z) < 4.6)) continue; palms.push({ x, z, h: lerp(6.5, 11.5, R()), r: lerp(0.17, 0.25, R()), far: Math.hypot(x, z) > 52 }); n++; } };
   add(32, (x, z, r) => r < 45 && r > 7 && inland(x, z) > 5); add(low ? 14 : 26, (x, z, r) => r > 62 && r < 80 && H(x, z) > 9);
   const bark = [], barkSolid = [], fronds = [], q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -145,14 +150,17 @@ export async function buildBeach(scene, renderer, T, opts) {
   const boardPos = V(3, H(3, 7.2), 7.2);
   for (const s of [-1.05, 1.05]) wood.push(box(0.13, 2.1, 0.13, plankM(boardPos.x + s, boardPos.y + 0.8, boardPos.z, 0), 0.8));
   wood.push(box(2.4, 1.3, 0.07, plankM(boardPos.x, boardPos.y + 1.15, boardPos.z, 0), 0.75));
+  tunnelSigns(root, TUNNEL, wood, box, H, [6.7, 10.2]);
   const barkMesh = new THREE.Mesh(mergeGeometries(bark.map((g) => (g.index ? g.toNonIndexed() : g))), packedMaterial(T.bark, { side: THREE.DoubleSide })); barkMesh.castShadow = barkMesh.receiveShadow = true; root.add(barkMesh); solids.push(...barkSolid);
   const woodMesh = new THREE.Mesh(mergeGeometries([...wood, ...ropes.map((g) => paint(g, () => 0.9))]), packedMaterial(T.wood, { color: 0xf2dfc4 })); woodMesh.castShadow = woodMesh.receiveShadow = true; root.add(woodMesh); solids.push(...wood);
   await step('Placing rocks');
 
   // ── rocks ──
-  const rocks = [], spots = [], rock = (x, z, s, sink, sq) => { rocks.push(makeRock(R, low, H, x, z, s, sink, sq)); spots.push([x, z, s * 1.35]); };
+  const rocks = [], spots = [], rock = (x, z, s, sink, sq) => { if (TUNNEL.near(x, z, s)) return; rocks.push(makeRock(R, low, H, x, z, s, sink, sq)); spots.push([x, z, s * 1.35]); };
   for (const [x, z, s, sq] of [[-33, -20, 4.6, 1.2], [-27, -27, 3, 1.3], [-36, -8, 3.6, 1.1], [33, -18, 4.8, 1.3], [28, -25, 3.4, 1.1], [23, -31, 2.4, 1.4], [36, -5, 3.8, 1], [32, 16, 4.2, 1.1], [27, 21, 2.4, 0.9], [-34, 6, 3.4, 1], [-30, 26, 4.4, 1.2], [6, 37, 4.4, 1.2], [-12, 36, 3.2, 1], [22, 33, 3.6, 1.1], [-4, -23, 2.6, 1], [-1.5, -25, 1.6, 0.9], [18, -17, 2, 0.9]]) rock(x, z, s, 0.3, sq);
   for (let i = 0; i < 30; i++) { const x = (R() - 0.5) * 80, z = lerp(-32, 40, R()); if (Math.hypot(x, z) < 45 && !keep.some(([a, b, d]) => Math.hypot(a - x, b - z) < d) && Math.abs(x - PX) > 2.4) rock(x, z, lerp(0.25, 0.9, R() * R()), 0.42, 0.75); }
+  for (const [d, s, k] of [[13, -2.4, 2.4], [14.5, 2.2, 2.6], [16.5, -0.4, 2.8], [18.5, -2.6, 2.6], [18.5, 2.4, 2.8]]) { const p = TUNNEL.at(TUNNEL.mouth + d, 0, s); rocks.push(makeRock(R, low, () => TUNNEL.floor + 5.1, p.x, p.z, k, 0.35, 0.8)); }
+  solids.push(...buildTunnel(root, TUNNEL, layeredMaterial(sandy, false), [1.2, 1.06, 0.9], [0.66, 0.92, 0.6]));
   const rockGeo = mergeGeometries(rocks), rockMat = layeredMaterial(sandy, false); rockMat.color.set(1.2, 1.06, 0.9);
   const rockMesh = new THREE.Mesh(rockGeo, rockMat); rockMesh.castShadow = rockMesh.receiveShadow = true; root.add(rockMesh); solids.push(rockGeo);
   await step('Adding palm leaves');
@@ -173,7 +181,7 @@ export async function buildBeach(scene, renderer, T, opts) {
   // ── dune grass, shells and pebbles ──
   const tufts = [], bits = [];
   for (let tries = 0; tries < 60000 && tufts.length < (low ? 2400 : 9000); tries++) {
-    const x = (R() - 0.5) * 100, z = lerp(-8, 50, R()), s = inland(x, z), h = H(x, z); if (Math.hypot(x, z) > 50 || s < 11 || fbm(x * 0.11, z * 0.11, 3, 0, 0, 31) + R() * 0.16 < 0.17 || Math.abs(H(x + 0.4, z) - h) > 0.25 || Math.hypot(x - 3, z - 11) < 4) continue;
+    const x = (R() - 0.5) * 100, z = lerp(-8, 50, R()), s = inland(x, z), h = H(x, z); if (Math.hypot(x, z) > 50 || s < 11 || fbm(x * 0.11, z * 0.11, 3, 0, 0, 31) + R() * 0.16 < 0.17 || Math.abs(H(x + 0.4, z) - h) > 0.25 || Math.hypot(x - 3, z - 11) < 4 || (TUNNEL.near(x, z, -1) && TUNNEL.along(x, z) > TUNNEL.mouth - 1)) continue;
     tufts.push([new THREE.Matrix4().compose(V(x, h - 0.03, z), q.setFromEuler(e.set((R() - 0.5) * 0.3, R() * 6.28, 0, 'XYZ')), V(1, lerp(0.25, 0.62, R()), 1)), R()]);
   }
   const grass = new THREE.InstancedMesh(grassGeometry(R, low), soft(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75 }), 'float k = position.y * position.y; transformed.xz += vec2(w, w * .6) * .13 * k;', '.6'), tufts.length);
@@ -194,15 +202,16 @@ export async function buildBeach(scene, renderer, T, opts) {
   const setBoard = makeBoard(root, boardPos);
   await step('Building collision');
   solids.push(new THREE.BoxGeometry(130, 80, 1).translate(0, 20, EDGE - 0.5)); // nobody swims past the buoys
+  const computer = { pos: V(COMPUTER[0], H(...COMPUTER), COMPUTER[1]), yaw: 1.09 }; solids.push(...computerSolids(computer));
   const collision = new Collision(solids);
   const spawns = Array.from({ length: 10 }, (_, i) => { const a = i * 0.62 + 0.4, x = 3 + Math.cos(a) * 2.4, z = 11.5 + Math.sin(a) * 1.8; return V(x, H(x, z) + 0.9, z); });
   let grassK = 1;
   return {
-    root, collision, sun, spawns, setBoard, decks, radius: 74, view: [V(19, 8, 15), V(-6, 1, -14)],
+    root, collision, sun, spawns, setBoard, decks, radius: 74, tunnel: TUNNEL, computer, lava: { from: -0.75, to: 4.2 }, view: [V(8.5, 4.4, 17.5), V(-1.5, 2.2, 3)],
     surface(p) {
       const h = H(p.x, p.z); if (p.y < 0.09 && h < 0.02) return 'water';
-      if (p.y - h < 0.17) return Math.abs(H(p.x + 0.4, p.z) - h) + Math.abs(H(p.x, p.z + 0.4) - h) > 0.55 ? 'rock' : 'sand';
-      return Math.hypot(p.x, p.z) > 46 || spots.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r) ? 'rock' : 'wood';
+      if (p.y - h < 0.17) return Math.abs(H(p.x + 0.4, p.z) - h) + Math.abs(H(p.x, p.z + 0.4) - h) > 0.55 || TUNNEL.near(p.x, p.z, -1.2) ? 'rock' : 'sand';
+      return Math.hypot(p.x, p.z) > 46 || TUNNEL.near(p.x, p.z) || spots.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r) ? 'rock' : 'wood';
     },
     gulls: () => gulls.map((g) => g.g.position),
     grassDensity(k) { grassK = k; },

@@ -1,11 +1,13 @@
-// Everyone in the room: poses, looks, and the tag / infection rules.
+// Everyone in the room: poses, looks, and the rules of each game mode.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { EV } from './net.js';
 import { Avatar } from './avatar.js';
 
+export const RULES = { casual: 'Casual', infection: 'Infection', lava: 'Floor is Lava' };
+
 const POS = 200, ROT = 32767, now = () => performance.now() / 1000;
-const TAG_REACH = 0.42, NO_TAG_BACK = 2.5;
+const TAG_REACH = 0.42;
 
 // 21 int16: head, left hand, right hand as position + rotation.
 export function packPose(p) {
@@ -26,7 +28,7 @@ const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim
 
 export class Game {
   constructor({ scene, net, voice, sound, shells }) {
-    Object.assign(this, { scene, net, voice, sound, shells, players: new Map(), me: { name: 'Gorilla', hue: 30, playing: false }, it: [], mode: 'wait', rule: 'tag', map: 'forest', last: 0, since: 0, onRoom: () => {}, onRound: () => {}, onChange: () => {}, onTagged: () => {} });
+    Object.assign(this, { scene, net, voice, sound, shells, players: new Map(), me: { name: 'Gorilla', hue: 30, playing: false }, it: [], mode: 'wait', rule: 'infection', last: 0, n: 0, start: 0, lava: { from: -4, to: 4 }, lavaY: -99, onRound: () => {}, onTagged: () => {} });
     this.sent = 0; this.tick = 0; this.lastReport = 0; this.pose = null;
     net.onJoin = (id) => { this.players.set(id, this.players.get(id) || { id, name: '…', hue: 30, playing: false, snaps: [], avatar: null }); this.hello(id); voice.connect(id); if (net.isMaster) this.net.send(EV.GAME, this.state(), id); this.onChange(); };
     net.onLeave = (id) => { const p = this.players.get(id); p?.avatar?.dispose(); this.players.delete(id); voice.close(id); this.onChange(); };
@@ -38,44 +40,62 @@ export class Game {
       p.avatar?.setLook(p.hue, p.name); this.paint(); this.onChange();
     });
     net.on(EV.POSE, (id, b) => { const p = this.players.get(id), s = p?.avatar && unpack(b); if (!s) return; p.snaps.push(s); if (p.snaps.length > 12) p.snaps.shift(); });
-    net.on(EV.GAME, (id, m) => { if (!Array.isArray(m.it) || net.isMaster) return; const was = this.isIt(net.id); this.it = m.it.map(Number); this.mode = ['infection', 'tag', 'over'].includes(m.mode) ? m.mode : 'wait'; this.last = Number(m.last) || 0;
-      this.rule = m.rule === 'infection' ? 'infection' : 'tag'; if (typeof m.map === 'string' && m.map !== this.map) this.onRoom(m.map); this.applied(was); });
+    net.on(EV.GAME, (id, m) => { if (Array.isArray(m.it) && !net.isMaster) this.take(m); });
+    net.on(EV.BURN, (id) => { if (net.isMaster) this.burned(id); });
     net.on(EV.TAG, (id, m) => { if (net.isMaster) this.judge(id, Number(m.t)); });
     net.on(EV.TAP, (id, m) => { const p = this.players.get(id); if (p?.avatar) sound.tap(p.avatar.pose.hand[m.h ? 1 : 0], Math.min(1, Math.max(0, Number(m.k) || 0))); });
   }
   hello(to) { this.net.send(EV.HELLO, { n: this.me.name, h: this.me.hue, p: this.me.playing }, to); }
   setMe(o) { Object.assign(this.me, o); this.me.name = cleanName(this.me.name); this.hello(); this.onChange(); }
-  state() { return { it: this.it, mode: this.mode, rule: this.rule, map: this.map, last: this.last }; }
+  state() { return { it: this.it, mode: this.mode, rule: this.rule, last: this.last, n: this.n, age: now() - this.start }; }
+  reset() { this.it = []; this.mode = 'wait'; this.last = 0; this.start = now(); this.lavaY = -99; }
   isIt(id) { return this.it.includes(id); }
   playingIds() { const l = [...this.players.values()].filter((p) => p.playing).map((p) => p.id); if (this.me.playing) l.push(this.net.id); return l; }
   nameOf(id) { return id === this.net.id ? this.me.name : this.players.get(id)?.name ?? '?'; }
   headOf(id) { return id === this.net.id ? this.pose?.head : this.players.get(id)?.snaps.at(-1)?.v[0]; }
 
   paint() { for (const p of this.players.values()) p.avatar?.setIt(this.isIt(p.id)); }
-  applied(was) { this.paint(); this.since = now(); if (this.mode !== this.shown || this.mode === 'infection' && this.it.length === 1 && this.it[0] !== this.first) { this.shown = this.mode; this.first = this.it[0]; this.onRound(this.mode); }
-    if (!was && this.me.playing && this.isIt(this.net.id)) this.onTagged(); this.onChange(); }
-  publish(it, mode) { const was = this.isIt(this.net.id); this.it = it; this.mode = mode; this.applied(was); this.net.send(EV.GAME, this.state()); }
+  take(m) {
+    const was = this.isIt(this.net.id), mode = Object.hasOwn(RULES, m.mode) || m.mode === 'over' ? m.mode : 'wait', fresh = m.n !== this.n || mode !== this.mode;
+    this.it = m.it.map(Number); this.mode = mode; this.last = Number(m.last) || 0; this.n = Number(m.n) || 0; if (Object.hasOwn(RULES, m.rule)) this.rule = m.rule;
+    if (fresh) this.start = now() - (Number(m.age) || 0); // rounds are timed from here on every machine
+    this.paint(); if (fresh) this.onRound(mode); if (!was && this.me.playing && this.isIt(this.net.id)) this.onTagged(); this.onChange();
+  }
+  publish(it, mode, fresh = false) { this.take({ ...this.state(), it, mode, n: fresh ? this.n + 1 : this.n, age: fresh ? 0 : now() - this.start }); this.net.send(EV.GAME, this.state()); }
+  setRule(rule) { this.rule = rule; this.first = 0; this.publish([], 'wait', true); }
 
-  // Runs only on the room's master client.
+  // These run only on the room's master client.
   judge(from, to) {
     const ids = this.playingIds();
-    if (!this.isIt(from) || this.isIt(to) || !ids.includes(from) || !ids.includes(to)) return;
+    if (this.mode !== 'infection' || !this.isIt(from) || this.isIt(to) || !ids.includes(from) || !ids.includes(to)) return;
     const a = this.headOf(from), b = this.headOf(to);
     if (!a || !b || a.distanceTo(b) > 3.5) return;
-    if (this.mode === 'infection') { const it = [...this.it, to]; if (ids.every((i) => it.includes(i))) { this.last = to; this.publish(it, 'over'); } else this.publish(it, 'infection'); }
-    else if (this.mode === 'tag' && (now() - this.since > NO_TAG_BACK || this.prev !== to)) { this.prev = from; this.publish([to], 'tag'); }
+    const it = [...this.it, to]; if (ids.every((i) => it.includes(i))) { this.last = to; this.publish(it, 'over', true); } else this.publish(it, 'infection');
+  }
+  burned(id) { if (this.mode === 'lava' && !this.isIt(id) && this.playingIds().includes(id)) this.publish([...this.it, id], 'lava'); }
+  begin(ids) {
+    if (this.rule === 'lava') return this.publish([], 'lava', true);
+    const l = ids.filter((i) => i !== this.first); this.first = l[(Math.random() * l.length) | 0]; this.publish([this.first], 'infection', true); // never the same starter twice
   }
   // Called from a timer, not the frame loop, so rounds go on while the host's tab is in the background.
   referee() {
     if (!this.net.connected || !this.net.isMaster || now() - this.tick < 0.5) return; this.tick = now();
-    const ids = this.playingIds(), it = this.it.filter((i) => ids.includes(i));
-    if (ids.length < 2) { if (this.mode !== 'wait') this.publish([], 'wait'); return; }
-    const mode = this.rule, pick = () => { const l = ids.filter((i) => i !== this.first); return l[(Math.random() * l.length) | 0]; }; // never the same starter twice
-    if (this.mode === 'over') { if (now() - this.since > CONFIG.roundBreak) this.publish([pick()], mode); return; }
-    if (!it.length) return this.publish([pick()], mode);
-    if (mode !== this.mode) return this.publish([it[0]], mode);
-    if (mode === 'infection' && it.length === ids.length) { this.last = 0; return this.publish(it, 'over'); } // the last survivor left
-    if (it.length !== this.it.length) this.publish(it, mode);
+    const ids = this.playingIds(), it = this.it.filter((i) => ids.includes(i)), age = now() - this.start;
+    if (this.rule === 'casual') { if (this.mode !== 'casual') this.publish([], 'casual', true); return; }
+    if (ids.length < (this.rule === 'infection' ? 2 : 1)) { if (this.mode !== 'wait') this.publish([], 'wait', true); return; }
+    if (this.mode === 'over') { if (age > CONFIG.roundBreak) this.begin(ids); return; }
+    if (this.mode !== this.rule) return this.begin(ids);
+    if (this.rule === 'infection') { if (!it.length) return this.begin(ids); if (it.length === ids.length) { this.last = 0; return this.publish(it, 'over', true); } } // the last survivor left
+    else { const left = ids.filter((i) => !it.includes(i)); if (!left.length || (ids.length > 1 && left.length === 1) || age > CONFIG.lavaCountdown + CONFIG.lavaRound) { this.last = left.length === 1 ? left[0] : 0; return this.publish(it, 'over', true); } }
+    if (it.length !== this.it.length) this.publish(it, this.mode);
+  }
+
+  // Height of the lava: under the map until the countdown ends, then rising for most of the round.
+  flow(dt) {
+    const { from, to } = this.lava, k = (now() - this.start - CONFIG.lavaCountdown) / (CONFIG.lavaRound * 0.75), goal = this.mode === 'lava' && k > 0 ? from + (to - from) * Math.min(1, k) : from;
+    this.lavaY = Math.max(from, this.lavaY) + THREE.MathUtils.clamp(goal - Math.max(from, this.lavaY), -5 * dt, 3 * dt);
+    if (this.mode !== 'lava' || !this.pose || k <= 0 || this.isIt(this.net.id) || now() - this.lastReport < 0.5) return;
+    if (this.pose.hand.some((h) => h.y - 0.05 < this.lavaY) || this.pose.head.y - 0.5 < this.lavaY) { this.lastReport = now(); if (this.net.isMaster) this.burned(this.net.id); else this.net.send(EV.BURN, {}); }
   }
 
   update(dt, pose) {
@@ -96,7 +116,8 @@ export class Game {
       } else { if (av) av.group.visible = false; mouth = this.voice.update(p.id, null); }
       p.talking = mouth > 0.12;
     }
-    if (this.pose && this.isIt(this.net.id) && t - this.lastReport > 0.3) this.reach(t);
+    this.flow(dt);
+    if (this.pose && this.mode === 'infection' && this.isIt(this.net.id) && t - this.lastReport > 0.3) this.reach(t);
   }
   reach(t) { // my hands against everyone's head and chest
     for (const p of this.players.values()) {

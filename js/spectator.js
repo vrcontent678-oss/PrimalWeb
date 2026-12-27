@@ -5,7 +5,7 @@ const SENS = 0.0022, KEYS = { KeyW: [2, -1], ArrowUp: [2, -1], KeyS: [2, 1], Arr
 
 export class Spectator {
   constructor(camera, canvas, mobile, ui) {
-    Object.assign(this, { camera, canvas, mobile, enabled: false, speed: 6, keys: new Set(), onNext: null, onLook: null, onWheel: null, moving: true });
+    Object.assign(this, { camera, canvas, mobile, enabled: false, speed: 6, keys: new Set(), onNext: null, onPress: null, onLook: null, onWheel: null, moving: true });
     this.velocity = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.tYaw = 0; this.tPitch = 0;
     this.stick = { x: 0, y: 0 }; this.lift = 0;
     this.place(new THREE.Vector3(9, 6, 19), new THREE.Vector3(0, 5, 0));
@@ -26,9 +26,11 @@ export class Spectator {
   }
   look(dx, dy) { if (this.onLook?.(dx, dy)) return; this.tYaw -= dx; this.tPitch = THREE.MathUtils.clamp(this.tPitch - dy, -1.55, 1.55); }
 
+  press(e) { const locked = document.pointerLockElement === this.canvas; return !!this.onPress?.(locked ? 0 : e.clientX / innerWidth * 2 - 1, locked ? 0 : 1 - e.clientY / innerHeight * 2); }
+
   mouse() {
     let drag = false;
-    this.canvas.addEventListener('mousedown', () => { if (!this.enabled) return; drag = true; if (!document.pointerLockElement) { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => {}); } });
+    this.canvas.addEventListener('mousedown', (e) => { if (!this.enabled || this.press(e)) return; drag = true; if (!document.pointerLockElement) { const p = this.canvas.requestPointerLock?.(); p?.catch?.(() => {}); } });
     addEventListener('mouseup', () => { drag = false; });
     addEventListener('mousemove', (e) => { if (this.enabled && (drag || document.pointerLockElement === this.canvas)) this.look(e.movementX * SENS, e.movementY * SENS); });
     this.canvas.addEventListener('wheel', (e) => { if (!this.enabled) return; e.preventDefault(); if (this.onWheel?.(e.deltaY)) return; this.speed = THREE.MathUtils.clamp(this.speed * Math.exp(-e.deltaY * 0.0012), 0.5, 40); }, { passive: false });
@@ -38,7 +40,7 @@ export class Spectator {
     let move = null, look = null, ox = 0, oy = 0, lx = 0, ly = 0;
     const home = () => { move = null; this.stick.x = this.stick.y = 0; knob.style.transform = ''; stick.style.left = stick.style.top = ''; stick.classList.remove('on'); };
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled || this.press(e)) return;
       this.canvas.setPointerCapture(e.pointerId);
       if (e.clientX < innerWidth * 0.45 && move === null) { move = e.pointerId; ox = e.clientX; oy = e.clientY; stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; stick.classList.add('on'); }
       else if (look === null) { look = e.pointerId; lx = e.clientX; ly = e.clientY; }

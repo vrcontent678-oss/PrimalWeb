@@ -14,10 +14,12 @@ import { CameraMod, Recorder, Tablet, MODES, download } from './camera.js';
 import { PhotonNet, LocalNet, EV } from './net.js';
 import { Voice } from './voice.js';
 import { Sound } from './audio.js';
-import { Game } from './game.js';
+import { Game, RULES } from './game.js';
+import { Computer } from './computer.js';
+import { makeLava } from './lava.js';
 import { SimPlayer } from './sim.js';
 
-const MAPS = { forest: { name: 'Forest', build: buildForest }, beach: { name: 'Beach', build: buildBeach } }, RULES = { tag: 'Tag', infection: 'Infection' };
+const MAPS = { forest: { name: 'Forest', build: buildForest }, beach: { name: 'Beach', build: buildBeach } };
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search);
 
 // ── what are we running on? ──
@@ -67,7 +69,8 @@ async function start() {
       $('loading').classList.add('done');
     })().finally(() => { busy = null; });
   }
-  await loadMap(pick(MAPS, params.get('map'), save.map) || 'forest');
+  await loadMap(pick(MAPS, params.get('map')) || 'forest');
+  const lava = makeLava(); scene.add(lava.mesh);
 
   // ── cinematic pass (PC only; headsets render straight to the display) ──
   let composer = null;
@@ -91,9 +94,6 @@ async function start() {
   let self = null, session = null, joined = false, room = '', status = '';
 
   // ── menu ──
-  for (const [id, list] of [['map', MAPS], ['rule', RULES]]) $(id).append(...Object.entries(list).map(([k, v]) => new Option(v.name || v, k)));
-  $('map').value = world.id; $('rule').value = pick(RULES, params.get('mode'), save.rule) || 'infection';
-  $('map').addEventListener('change', () => loadMap($('map').value).catch((e) => toast('Could not load that map: ' + e.message, true)));
   $('name').value = save.name || 'Gorilla' + ((Math.random() * 900 + 100) | 0); $('hue').value = save.hue ?? (Math.random() * 360) | 0;
   $('room').value = (params.get('room') || '').toUpperCase().slice(0, 8);
   const swatch = () => { $('swatch').style.background = `hsl(${$('hue').value} 50% 30%)`; }; swatch(); $('hue').addEventListener('input', swatch);
@@ -105,36 +105,74 @@ async function start() {
   $('controls').textContent = device.kind === 'mobile' ? 'Left thumb moves, right thumb looks' : 'WASD move · mouse look · E / Q up and down · Shift faster · wheel changes speed · F next player · 1-8 camera modes · T camera menu · M mic · Esc frees the mouse';
 
   const toast = (text, bad) => { const t = $('toast'); t.textContent = text; t.classList.toggle('bad', !!bad); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 4500); flash(text); };
+  const secs = (from) => Math.max(0, Math.ceil(from - (performance.now() / 1000 - game.start)));
+  const modeText = () => {
+    const ids = game.playingIds(), name = RULES[game.rule], left = ids.filter((i) => !game.isIt(i)).length;
+    if (game.mode === 'casual') return 'Casual: no rules, just play';
+    if (game.mode === 'infection') return `Infection: ${game.it.length} of ${ids.length} caught`;
+    if (game.mode === 'lava') return secs(CONFIG.lavaCountdown) ? `Climb! Lava in ${secs(CONFIG.lavaCountdown)}` : `Floor is Lava: ${left} left, ${secs(CONFIG.lavaCountdown + CONFIG.lavaRound)}s`;
+    if (game.mode === 'over') return game.last ? `${game.nameOf(game.last)} survived longest` : game.rule === 'lava' && left ? `${left} survived the lava` : game.rule === 'lava' ? 'The lava got everyone' : 'Everyone is infected';
+    return game.rule === 'infection' ? 'Infection starts with 2 gorillas' : game.rule === 'lava' ? 'Floor is Lava starts with 1 gorilla' : name;
+  };
   const refresh = () => {
     const list = $('players'), rows = [[net.id, game.me.name, game.me.playing], ...[...game.players.values()].map((p) => [p.id, p.name, p.playing])];
     list.replaceChildren(...rows.map(([id, name, playing]) => { const li = document.createElement('li'); li.textContent = name + (id === net.id ? ' (you)' : ''); li.dataset.id = id; li.className = playing ? (game.isIt(id) ? 'it' : 'in') : 'watching'; return li; }));
-    const playing = game.playingIds().length;
-    $('status').textContent = status; $('mode').textContent = playing < 2 || game.mode === 'wait' ? `${RULES[game.rule]} starts with 2 gorillas` : game.mode === 'infection' ? `Infection: ${game.it.length} of ${playing} caught` : game.mode === 'over' ? (game.last ? `${game.nameOf(game.last)} survived longest` : 'Everyone is infected') : `Tag: ${game.nameOf(game.it[0])} is it`;
-    world.setBoard('PRIMALWEB', [`${MAPS[world.id].name} · ${RULES[game.rule]}`, room ? `Room ${room}` : online ? 'Public room' : 'Offline', $('mode').textContent, '', ...rows.filter((r) => r[2]).slice(0, 3).map((r) => r[1])]);
+    $('status').textContent = status; $('mode').textContent = refresh.mode = modeText();
+    world.setBoard('PRIMALWEB', [`${MAPS[world.id].name} · ${RULES[game.rule]}`, room ? `Room ${room}` : online ? 'Public lobby' : 'Offline', refresh.mode, '', ...rows.filter((r) => r[2]).slice(0, 3).map((r) => r[1])]);
+    computer.draw();
   };
   game.onRound = (m) => { // everyone hears about rounds, spectators too
     if (m === 'infection' && game.it[0] !== net.id) toast(`${game.nameOf(game.it[0])} is infected. Run!`);
-    if (m === 'over') toast(game.last === net.id ? 'You survived longest!' : game.last ? `${game.nameOf(game.last)} survived longest!` : 'Everyone is infected!');
+    if (m === 'lava') { toast('The floor is about to be lava. Climb!'); sound.alarm(); }
+    if (m === 'over') { const won = self && !game.isIt(net.id) || game.last === net.id; toast(won ? (game.last ? 'You survived longest!' : 'You survived!') : modeText() + '!'); if (won) sound.cheer(); }
   };
-  game.onRoom = (map) => { if (!Object.hasOwn(MAPS, map)) return; game.map = map; $('map').value = map; toast(`This room is on ${MAPS[map].name}`); loadMap(map).catch((e) => toast('Could not load the map: ' + e.message, true)); };
-  game.rule = $('rule').value; $('rule').addEventListener('change', () => { game.rule = $('rule').value; refresh(); });
+  game.rule = pick(RULES, params.get('mode'), save.rule) || 'infection';
+  game.onTagged = () => { if (game.mode === 'lava') { toast('The lava got you! You can walk on it until the next round'); sound.burn(loco.head); } else { if (game.mode !== 'over') toast('You are infected. Catch the rest!'); sound.tagged(loco.head); } buzz(0, 1, 250); buzz(1, 1, 250); };
+
+  // ── the computer by the spawn ──
+  const store = () => localStorage.setItem('primalweb', JSON.stringify({ name: game.me.name, hue: game.me.hue, rule: game.rule }));
+  const look = (o) => { game.setMe(o); self?.setLook(game.me.hue, game.me.name); $('name').value = game.me.name; $('hue').value = game.me.hue; swatch(); store(); };
+  const computer = new Computer({
+    state: () => ({ name: game.me.name, hue: game.me.hue, mode: game.rule, modes: Object.entries(RULES), room, map: MAPS[world.id].name, canMode: !room || net.isMaster }),
+    setName: (name) => look({ name }), setHue: (hue) => look({ hue }), click: (p) => sound.key(p),
+    setRoom: (code) => travel({ room: code }),
+    setMode: (rule) => { // a public lobby has one mode, so changing it means changing lobby; a private room follows its host
+      if (!room) travel({ rule });
+      else if (net.isMaster) { game.setRule(rule); store(); }
+      else computer.say('Only the host can change the mode');
+    },
+  });
   game.onChange = refresh; net.onStatus = (s) => { status = s; refresh(); };
-  game.onTagged = () => { if (game.mode !== 'over') toast(game.mode === 'infection' ? 'You are infected. Catch the rest!' : 'You are it!'); sound.tagged(loco.head); buzz(0, 1, 250); buzz(1, 1, 250); };
 
   const micLabel = () => { const s = voice.live ? 'on' : 'off'; $('mic').dataset.state = s; $('mic').textContent = 'Mic ' + s; };
   const toggleMic = async () => { try { const on = await voice.toggle(); toast(on ? 'Mic on' : 'Mic off'); } catch (e) { toast(e.name === 'NotAllowedError' ? 'Microphone is blocked. Allow it in the browser’s site settings.' : e.message, true); } micLabel(); };
   $('mic').addEventListener('click', toggleMic);
   addEventListener('keydown', (e) => { if (joined && e.code === 'KeyM' && !e.repeat && !e.target.closest('input')) toggleMic(); });
 
+  async function connect() { // private rooms exist once per map, so a code works on both sides of a tunnel
+    try { await net.join(room && room + '-' + world.id, { map: world.id, mode: game.rule }); game.hello(); }
+    catch (e) { console.error(e); const c = e.code || ''; net.leave(); status = 'Offline: ' + ({ invalidAuthentication: 'Photon does not know this App ID. Check js/config.js', maxCcuReached: 'the Photon app is full', serverFull: 'the Photon app is full', roomFull: 'that room is full' }[c] || e.message); toast(status, true); }
+    refresh();
+  }
+  const cleanRoom = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   async function join() {
     if (joined) return; joined = true;
-    room = $('room').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-    const me = { name: $('name').value, hue: Number($('hue').value) }; localStorage.setItem('primalweb', JSON.stringify({ ...me, map: $('map').value, rule: $('rule').value })); game.setMe(me); game.map = $('map').value; game.rule = $('rule').value;
+    room = cleanRoom($('room').value); game.setMe({ name: $('name').value, hue: Number($('hue').value) }); self?.setLook(game.me.hue, game.me.name); store();
     sound.resume(); $('menu').hidden = true; $('hud').hidden = false; spectator.enabled = true;
-    const wantsMic = $('want-mic').checked;
-    try { await net.join(room, { map: game.map, mode: game.rule }); game.hello(); }
-    catch (e) { console.error(e); const c = e.code || ''; status = 'Offline: ' + ({ invalidAuthentication: 'Photon does not know this App ID. Check js/config.js', maxCcuReached: 'the Photon app is full', serverFull: 'the Photon app is full', roomFull: 'that room is full' }[c] || e.message); toast(status, true); net.leave(); }
-    refresh(); if (wantsMic && !voice.track) await toggleMic(); micLabel();
+    const wantsMic = $('want-mic').checked; moving = true;
+    try { await connect(); } finally { moving = false; }
+    if (wantsMic && !voice.track) await toggleMic(); micLabel();
+  }
+  // Leaves this lobby for another: a new map (through a tunnel), a new game mode, or a room code.
+  let moving = false, arriving = false, veil = 0;
+  async function travel({ map = world.id, rule = game.rule, room: code = room }) {
+    if (moving || !joined) return; moving = true; veil = 1;
+    try {
+      const to = map !== world.id; room = cleanRoom(code); toast(to ? `Going to ${MAPS[map].name}` : room ? `Joining room ${room}` : `Joining a ${RULES[rule]} lobby`);
+      await new Promise((r) => setTimeout(r, 450)); net.leave(); game.reset(); game.rule = rule; store();
+      if (to) { arriving = true; try { await loadMap(map); } finally { arriving = false; } }
+      veil = 0; await connect();
+    } catch (e) { console.error(e); toast('Could not get there: ' + e.message, true); } finally { moving = false; veil = 0; }
   }
   $('watch').addEventListener('click', join);
 
@@ -185,11 +223,20 @@ async function start() {
   // short messages in front of your eyes in VR
   const fc = document.createElement('canvas'); fc.width = 1024; fc.height = 128; const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
   const label = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.1), new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthTest: false, fog: false, toneMapped: false })); label.position.set(0, -0.16, -1); label.renderOrder = 99; label.visible = false; camera.add(label);
+  const shroud = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), new THREE.MeshBasicMaterial({ color: 0, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, fog: false })); shroud.renderOrder = 98; shroud.visible = false; shroud.frustumCulled = false; camera.add(shroud); // fades to black between maps
   function flash(text) { const g = fc.getContext('2d'); g.clearRect(0, 0, 1024, 128); g.font = '600 60px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = 'rgba(8,12,6,.85)'; g.strokeText(text, 512, 84, 1000); g.fillStyle = '#fff'; g.fillText(text, 512, 84, 1000); ft.needsUpdate = true; flash.until = performance.now() + 2500; }
 
   // ── camera mod ──
   const mod = new CameraMod(shot, world.collision), recorder = new Recorder($('view'));
-  onWorld = () => { loco.world = mod.world = world.collision; sound.setMap(world.id, world); if (self) { spawn(); mod.snap = true; } if (mod.s.mode === 'free') spectator.place(...world.view.map((v) => v.clone())); refresh(); };
+  onWorld = () => {
+    loco.world = mod.world = world.collision; game.lava = world.lava; computer.place(world.root, world.computer); sound.setMap(world.id, world);
+    const t = world.tunnel, out = t.at(t.end - 7.5, 1); // arrivals walk out of the tunnel
+    if (self) { if (arriving) { loco.teleport(out); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(headQ); loco.turn(t.yawOut - loco.yaw - Math.atan2(-f.x, -f.z)); } else spawn(); mod.snap = true; }
+    if (mod.s.mode === 'free') { if (arriving) spectator.place(t.at(t.mouth - 3, 2.2), t.at(t.mouth - 14, 1.6)); else spectator.place(...world.view.map((v) => v.clone())); }
+    refresh();
+  };
+  const ray = new THREE.Raycaster(); spectator.onPress = (x, y) => { if (!joined) return false; shot.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(x, y), shot); return computer.click(ray); };
+  document.addEventListener('pointerlockchange', () => { $('aim').hidden = !document.pointerLockElement; });
   const subjects = () => { const l = [...game.players.values()].filter((p) => p.avatar && p.snaps.length).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, pose: p.avatar.pose })); if (self) l.unshift({ id: net.id, name: game.me.name + ' (you)', avatar: self, pose }); return l; };
   const subject = () => { const l = subjects(); return l.find((p) => p.id === mod.target) || l[0]; };
   function nextSubject() {
@@ -249,7 +296,7 @@ async function start() {
     g.putImageData(img, 0, 0); c.toBlob((b) => download(b, 'png')); rt.dispose(); out.dispose(); pass.dispose(); toast('Photo saved to downloads');
   }
   function renderFeed() {
-    const prev = renderer.getRenderTarget(), hidden = [label, tablet.group].filter((o) => o.visible), headShown = self?.headGroup.visible, aspect = shot.aspect;
+    const prev = renderer.getRenderTarget(), hidden = [label, shroud, tablet.group].filter((o) => o.visible), headShown = self?.headGroup.visible, aspect = shot.aspect;
     for (const o of hidden) o.visible = false; if (self) self.headGroup.visible = !(mod.s.mode === 'eyes' && subject()?.avatar === self);
     renderer.xr.enabled = false; shot.aspect = 16 / 9; shot.updateProjectionMatrix();
     renderer.setRenderTarget(feed); renderer.clear(); renderer.render(scene, shot);
@@ -269,23 +316,26 @@ async function start() {
     if (session && frame) active = readXR(frame); else if (sim && self) { sim.update(dt); headQ.copy(sim.headQ); handQ.forEach((h, i) => h.copy(sim.handQ[i])); active = true; }
     if (active) {
       if (fresh) { fresh = false; spawn(); }
-      loco.boosted = game.isIt(net.id);
+      const mine = game.isIt(net.id); loco.boosted = mine && game.rule === 'infection'; world.collision.floor = mine && game.rule === 'lava' && game.lavaY > world.lava.from + 0.02 ? game.lavaY : null;
       const n = Math.max(1, Math.ceil(dt / 0.022)); for (let i = 0; i < n; i++) loco.update(dt / n); // small steps survive frame drops
       if (loco.position.y < -40 || Math.hypot(loco.head.x, loco.head.z) > world.radius || !Number.isFinite(loco.head.x)) spawn();
       rigQ.setFromAxisAngle(UP, loco.yaw);
       if (session) { rig.position.copy(loco.position); rig.quaternion.copy(rigQ); }
       pose.head.copy(loco.head); pose.headQ.copy(rigQ).multiply(headQ);
       loco.hands.forEach((h, i) => { if (h.tracked) pose.hand[i].copy(h.last); else pose.hand[i].set(i ? 0.28 : -0.28, -0.55, -0.1).applyQuaternion(rigQ).add(loco.head); pose.handQ[i].copy(rigQ).multiply(handQ[i]); });
-      if (self) { for (const k of ['head', 'headQ']) self.pose[k].copy(pose[k]); for (const i of [0, 1]) { self.pose.hand[i].copy(pose.hand[i]); self.pose.handQ[i].copy(pose.handQ[i]); } self.setIt(loco.boosted); self.update(dt); }
+      if (self) { for (const k of ['head', 'headQ']) self.pose[k].copy(pose[k]); for (const i of [0, 1]) { self.pose.hand[i].copy(pose.hand[i]); self.pose.handQ[i].copy(pose.handQ[i]); } self.setIt(mine); self.update(dt); }
     }
     spectator.moving = mod.s.mode === 'free'; if (!session || !low) spectator.update(dt);
     game.update(dt, self && active ? pose : null);
     const who = subject(); mod.update(dt, who?.pose);
     for (const p of subjects()) if (p.avatar !== self || !self.self) { const own = mod.s.mode === 'eyes' && p.avatar === who?.avatar; p.avatar.headGroup.visible = p.avatar.tag.visible = !own; }
     if (session) { grips.forEach((g, i) => { g.pos = pose.hand[i]; g.quat = pose.handQ[i]; if (!loco.hands[i].tracked) g.grip = false; }); const b = tablet.update(dt, grips); if (b >= 0) buzz(b, 0.6, 30); }
-    avatarTime.value = t; 
+    const poke = computer.update(dt, self && active ? [0, 1].map((i) => ({ pos: loco.hands[i].tracked ? pose.hand[i] : null, quat: pose.handQ[i] })) : null); if (poke >= 0) buzz(poke, 0.6, 30);
+    lava.update(game.lavaY, world.lava.from, t); avatarTime.value = t;
+    shroud.material.opacity += THREE.MathUtils.clamp(veil - shroud.material.opacity, -dt * 2, dt * 3); shroud.visible = shroud.material.opacity > 0.01;
     if (session) { eye.copy(pose.head); q.copy(pose.headQ); } else { eye.copy(shot.position); q.copy(shot.quaternion); }
-    world.update(t, eye);
+    world.update(t, eye); sound.lava(lava.mesh.visible ? THREE.MathUtils.clamp(1 - (eye.y - game.lavaY) / 9, 0.15, 1) : 0);
+    if (joined && !moving && (self ? world.tunnel.inside(loco.head) : mod.s.mode === 'free' && world.tunnel.inside(eye))) travel({ map: world.tunnel.to });
     sound.listener(eye, fwd.set(0, 0, -1).applyQuaternion(q), up.set(0, 1, 0).applyQuaternion(q));
     label.visible = !!session && performance.now() < (flash.until || 0);
   }
@@ -301,11 +351,11 @@ async function start() {
     }
   });
   setInterval(() => { // keep networking alive and show who is talking
-    drawPanel(); game.referee();
+    drawPanel(); game.referee(); if (modeText() !== refresh.mode) refresh();
     for (const li of $('players').children) li.classList.toggle('talking', !!game.players.get(Number(li.dataset.id))?.talking);
   }, 200);
   onWorld(); micLabel(); $('loading').classList.add('done'); $('menu').hidden = !!sim; 
-  if (params.has('debug')) window.primal = { THREE, renderer, scene, camera: shot, xrCamera: camera, mod, tablet, feed, recorder, world, loco, game, net, voice, spectator, sound, rig, loadMap, get map() { return world; }, advance, spawn, device };
+  if (params.has('debug')) window.primal = { THREE, renderer, scene, camera: shot, xrCamera: camera, mod, tablet, feed, recorder, world, loco, game, net, voice, spectator, sound, rig, computer, lava, travel, get moving() { return moving; }, get self() { return self; }, loadMap, get map() { return world; }, advance, spawn, device };
 }
 
 start().catch((e) => { console.error(e); $('loading').classList.remove('done'); $('loading-text').textContent = /WebGL/i.test(e.message) ? 'This browser could not start WebGL. Turn on hardware acceleration and reload.' : 'PrimalWeb could not start: ' + e.message; });

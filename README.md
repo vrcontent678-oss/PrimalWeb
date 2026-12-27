@@ -33,16 +33,18 @@ PrimalWeb sends voice directly between browsers (WebRTC) and uses your Realtime 
 
 Share a private room with `?room=CODE` at the end of the address.
 
-## Maps and game modes
+## Maps, computer and game modes
 
-Pick both in the menu before you join.
+- **Maps:** you always start in the Forest. Follow the "Beach" sign to the rock tunnel and go all the way in: it loads the Beach and puts you in a lobby there. The Beach has a tunnel back. Spectators can fly through too.
+- **Computer:** next to where you start. In VR, poke the keys. On PC click them, on a phone tap them. It changes your name, colour, game mode and room code.
+- **Casual:** no rules, just play.
+- **Infection:** needs 2 gorillas. One starts infected and everyone they catch joins them. The last one caught wins.
+- **Floor is Lava:** works from 1 gorilla. You get 12 seconds to climb, then lava rises over the ground. Touch it and you are out until the next round, but you can walk on it. Outlast everyone, or last until the time runs out.
 
-- **Maps:** Forest, and Beach (a cove with palms, a pier, stilt huts and a shipwreck). Hands sound different on sand, water, wood and rock at the beach.
-- **Tag:** one gorilla is it. Tag someone to pass it on.
-- **Infection:** one gorilla starts infected and everyone they catch joins them. The last one caught wins, then a new round starts. `roundBreak` in `js/config.js` sets the pause between rounds.
+Public lobbies match people on the same map and mode, so changing the mode there moves you to another lobby. In a room with a code, only the host can change the mode, and it changes for everyone. The same code works on both maps, but each map is its own room.
 
-Public rooms only match people who picked the same map and mode. With a room code, everyone gets the map and mode of whoever opened the room.
-Links can choose too: `?map=beach&mode=infection&room=CODE`.
+`roundBreak`, `lavaCountdown` and `lavaRound` in `js/config.js` set the timings.
+Links can choose too: `?map=beach&mode=lava&room=CODE` (modes: `casual`, `infection`, `lava`).
 
 ## Controls
 
@@ -67,7 +69,7 @@ On a PC or phone, press **Camera** (or T). In VR, press Y for the tablet.
 
 Double-clicking `index.html` will not work; the files need a web server. In this folder run `python -m http.server 8000`, then open:
 
-- `http://localhost:8000/?local&sim`: a scripted gorilla runs around. Open it in two windows side by side to see tag working. `local` skips Photon.
+- `http://localhost:8000/?local&sim`: a scripted gorilla runs around. Open it in two windows side by side to see the game modes working. `local` skips Photon.
 - `?device=mobile` or `?device=pc` forces a control scheme.
 
 `tools/textures.js` is the source of the images in `assets/`; the game doesn't load it.
