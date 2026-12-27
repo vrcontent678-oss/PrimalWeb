@@ -36,7 +36,7 @@ Share a private room with `?room=CODE` at the end of the address.
 ## Maps, computer and game modes
 
 - **Maps:** you always start in the Forest. Follow the "Beach" sign to the rock tunnel and go all the way in: it loads the Beach and puts you in a lobby there. The Beach has a tunnel back. Spectators can fly through too.
-- **Computer:** next to where you start. In VR, poke the keys. On PC click them, on a phone tap them. It changes your name, colour, game mode and room code.
+- **Computer:** next to where you start. In VR, poke the keys with your fingers; the key you are about to press glows. Pulling the trigger presses it too. On PC click them, on a phone tap them. It changes your name, colour, game mode and room code.
 - **Casual:** no rules, just play.
 - **Infection:** needs 2 gorillas. One starts infected and everyone they catch joins them. The last one caught wins.
 - **Floor is Lava:** works from 1 gorilla. You get 12 seconds to climb, then lava rises over the ground. Touch it and you are out until the next round, but you can walk on it. Outlast everyone, or last until the time runs out.
@@ -62,7 +62,7 @@ On a PC or phone, press **Camera** (or T). In VR, press Y for the tablet.
 - **Film** picks which gorilla to follow. The sliders set zoom, distance, height, side, smoothing and tilt, and are remembered.
 - **Path:** fly to a spot, press K, repeat for each point, then choose Path. Set how long it takes with Length.
 - **P** saves a photo, **R** starts and stops a video clip (no sound), **H** hides the menu for clean footage.
-- **VR tablet:** hold grip near it to move it; let go and it stays there as a tripod. Poke its buttons to change mode, player, front or back lens, zoom, or take a photo.
+- **VR tablet:** hold grip near it to move it; let go and it stays there as a tripod. Poke its buttons (or point at one and pull the trigger) to change mode, player, front or back lens, zoom, or take a photo.
 - **PC VR:** the browser window on your monitor shows the camera mod's view, so you can record it with OBS. The PC keys and menu work while you play.
 
 ## Testing without a headset

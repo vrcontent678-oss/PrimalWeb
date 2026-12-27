@@ -1,5 +1,6 @@
 // The computer by the spawn: poke its keys (or click them) to change name, colour, game mode and room.
 import * as THREE from 'three';
+import { Touch } from './touch.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), U = 0.09;
 export const HUES = [0, 25, 45, 75, 120, 165, 200, 235, 280, 325];
@@ -7,29 +8,31 @@ const TABS = [['name', 'Name'], ['color', 'Colour'], ['mode', 'Mode'], ['room', 
 const KEYS = [];
 TABS.forEach(([id, label], y) => KEYS.push({ id: 'tab:' + id, label, x: 0, y, w: 2 }));
 ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL<', 'ZXCVBNM[]!'].forEach((row, y) => [...row].forEach((k, x) => KEYS.push({ id: { '<': 'back', '[': 'left', ']': 'right', '!': 'enter' }[k] || k, label: { '<': '⌫', '[': '◀', ']': '▶', '!': '⏎' }[k] || k, x: x + 2, y, w: 1 })));
-const PANEL = new THREE.Matrix4().compose(V(0, 0.56, 0.13), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.95, 0, 0)), V(1, 1, 1));
+// Sized for gorillas, whose eyes are about 0.57 m up: keys at chest height, tilted to face you.
+const PANEL = new THREE.Matrix4().compose(V(0, 0.38, 0.12), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.6, 0, 0)), V(1, 1, 1)), move = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 
 const parts = () => [ // [w, h, d, matrix]
-  [1.16, 0.44, 0.05, PANEL.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.026))],
-  [1.05, 1.1, 0.32, new THREE.Matrix4().makeTranslation(0, -0.05, -0.12)],
-  [1.02, 0.7, 0.42, new THREE.Matrix4().makeTranslation(0, 1.02, -0.36)], [0.4, 0.2, 0.25, new THREE.Matrix4().makeTranslation(0, 0.6, -0.36)],
+  [1.16, 0.44, 0.05, PANEL.clone().multiply(move(0, 0, -0.026))], [1.05, 1.1, 0.24, move(0, -0.05, -0.22)], [1.05, 0.8, 0.4, move(0, -0.25, 0)],
+  [1.02, 0.68, 0.42, move(0, 0.91, -0.36)], [0.4, 0.2, 0.2, move(0, 0.53, -0.3)],
 ];
+// The keyboard itself is not solid, so fingers can sink into the keys instead of pushing you away.
 // Collision shapes, placed in the world like the computer itself.
-export function computerSolids({ pos, yaw }) { const at = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(1, 1, 1)); return parts().map(([w, h, d, m]) => new THREE.BoxGeometry(w, h, d).applyMatrix4(m).applyMatrix4(at)); }
+export function computerSolids({ pos, yaw }) { const at = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(1, 1, 1)); return parts().slice(1).map(([w, h, d, m]) => new THREE.BoxGeometry(w, h, d).applyMatrix4(m).applyMatrix4(at)); }
 
 export class Computer {
   constructor(actions) {
-    Object.assign(this, { actions, tab: 'name', draft: {}, poke: [false, false], cool: 0, lit: 0, note: '' });
+    Object.assign(this, { actions, tab: 'name', draft: {}, lit: 0, note: '' });
     const g = this.group = new THREE.Group(), shell = new THREE.MeshStandardMaterial({ color: 0xb9ae93, roughness: 0.55 }), dark = new THREE.MeshStandardMaterial({ color: 0x23251f, roughness: 0.6 });
-    parts().forEach(([w, h, d, m], i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), i === 1 ? dark : shell); b.applyMatrix4(m); b.castShadow = b.receiveShadow = true; g.add(b); });
-    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.93, 0.6, 0.02), dark); bezel.position.set(0, 1.03, -0.148); g.add(bezel);
+    parts().forEach(([w, h, d, m], i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), i === 1 || i === 2 ? dark : shell); b.applyMatrix4(m); b.castShadow = b.receiveShadow = true; g.add(b); });
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.93, 0.6, 0.02), dark); bezel.position.set(0, 0.92, -0.148); g.add(bezel);
     const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [c.getContext('2d'), t]; };
     [this.sg, this.st] = make(1024, 640); [this.kg, this.kt] = make(1152, 384);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.55).translate(0, 1.03, -0.136), new THREE.MeshBasicMaterial({ map: this.st, toneMapped: false })); g.add(screen);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.55).translate(0, 0.92, -0.136), new THREE.MeshBasicMaterial({ map: this.st, toneMapped: false })); g.add(screen);
     this.keys = new THREE.Mesh(new THREE.PlaneGeometry(U * 12, U * 4), new THREE.MeshStandardMaterial({ map: this.kt, roughness: 0.5 })); this.keys.applyMatrix4(PANEL); this.keys.translateZ(0.002); g.add(this.keys);
+    this.touch = new Touch(this.keys, U * 12, U * 4, (x, y) => { const k = this.at(x / U + 6, 2 - y / U); return k && { id: k.id, x: (k.x + k.w / 2 - 6) * U, y: (1.5 - k.y) * U, w: k.w * U - 0.01, h: U - 0.01 }; });
     this.drawKeys();
   }
-  place(root, { pos, yaw }) { root.add(this.group); this.group.position.copy(pos); this.group.rotation.y = yaw; this.group.updateMatrixWorld(true); this.inv = this.keys.matrixWorld.clone().invert(); }
+  place(root, { pos, yaw }) { root.add(this.group); this.group.position.copy(pos); this.group.rotation.y = yaw; this.group.updateMatrixWorld(true); this.touch.reset(); }
 
   drawKeys(lit) {
     const g = this.kg; g.fillStyle = '#23251f'; g.fillRect(0, 0, 1152, 384); g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -67,16 +70,11 @@ export class Computer {
   }
   at(u, v) { return KEYS.find((k) => u >= k.x && u < k.x + k.w && v >= k.y && v < k.y + 1); }
 
-  // hands: [{ pos, quat }]. Returns the hand that pressed something, or -1.
+  // hands: [{ pos, quat, trigger }]. Returns the hand that pressed something, or -1.
   update(dt, hands) {
-    this.cool -= dt; if (this.lit > 0 && (this.lit -= dt) <= 0) this.drawKeys();
-    let hit = -1; if (!hands || !this.inv) return hit;
-    hands.forEach((h, i) => {
-      if (!h.pos || h.pos.distanceTo(this.group.position) > 3) { this.poke[i] = false; return; }
-      const tip = V(0, -0.012, -0.085).applyQuaternion(h.quat).add(h.pos).applyMatrix4(this.inv), palm = h.pos.clone().applyMatrix4(this.inv), p = tip.z < palm.z ? tip : palm, reach = p === tip ? 0.015 : 0.06;
-      if (p.z < reach && p.z > -0.12 && !this.poke[i] && this.cool <= 0) { const k = this.at(p.x / U + 6, 2 - p.y / U); if (k) { this.press(k.id); this.cool = 0.12; hit = i; } }
-      this.poke[i] = p.z < reach + 0.015 && p.z > -0.14;
-    });
+    if (this.lit > 0 && (this.lit -= dt) <= 0) this.drawKeys();
+    let hit = -1; if (!hands) return hit;
+    hands.forEach((h, i) => { const key = this.touch.update(i, h.pos && h.pos.distanceTo(this.group.position) < 3 ? h : null); if (key) { this.press(key.id); hit = i; } });
     return hit;
   }
   // Spectators click or tap the keys.

@@ -1,5 +1,6 @@
 // The camera mod: filming modes, path shots, photos and clips, and the tablet you hold in VR.
 import * as THREE from 'three';
+import { Touch } from './touch.js';
 
 export const MODES = [
   ['free', 'Free'], ['eyes', 'Eyes'], ['third', 'Third person'], ['selfie', 'Selfie'],
@@ -83,27 +84,29 @@ export class Recorder {
 }
 
 // The in-VR tablet: a live screen with buttons you poke. Grab it with grip; let go and it stays put.
+const BW = 0.105, BH = 0.064; // one button, in metres
 export class Tablet {
   constructor(scene, mod, actions) {
-    Object.assign(this, { mod, actions, held: -1, offset: new THREE.Matrix4(), cool: 0, open: false });
+    Object.assign(this, { mod, actions, held: -1, offset: new THREE.Matrix4(), open: false });
     const g = this.group = new THREE.Group(); g.visible = false; scene.add(g); mod.tablet = g;
-    this.body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.285, 0.014), new THREE.MeshStandardMaterial({ color: 0x20261a, roughness: 0.55 })); g.add(this.body);
+    this.body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.405, 0.014), new THREE.MeshStandardMaterial({ color: 0x20261a, roughness: 0.55 })); g.add(this.body);
     const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.022, 20).rotateX(Math.PI / 2).translate(0, 0.045, -0.016), new THREE.MeshStandardMaterial({ color: 0x07090a, roughness: 0.12 })); g.add(lens);
-    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.336, 0.189).translate(0, 0.038, 0.0078), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); g.add(this.screen);
-    this.canvas = document.createElement('canvas'); this.canvas.width = 1024; this.canvas.height = 224;
+    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.236).translate(0, 0.07, 0.0078), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); g.add(this.screen);
+    this.canvas = document.createElement('canvas'); this.canvas.width = 1024; this.canvas.height = 312;
     this.tex = new THREE.CanvasTexture(this.canvas); this.tex.colorSpace = THREE.SRGBColorSpace;
-    g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.336, 0.0735).translate(0, -0.099, 0.0078), new THREE.MeshBasicMaterial({ map: this.tex, fog: false, toneMapped: false })));
+    this.keys = new THREE.Mesh(new THREE.PlaneGeometry(BW * 4, BH * 2), new THREE.MeshBasicMaterial({ map: this.tex, fog: false, toneMapped: false })); this.keys.position.set(0, -0.121, 0.0078); g.add(this.keys);
+    this.touch = new Touch(this.keys, BW * 4, BH * 2, (px, py) => { const x = px / BW + 2, y = 1 - py / BH, b = this.buttons.find(([, bx, by, w]) => x >= bx && x < bx + w && y >= by && y < by + 1); return b && { id: b[0], x: (b[1] + b[3] / 2 - 2) * BW, y: (0.5 - b[2]) * BH, w: b[3] * BW - 0.006, h: BH - 0.006 }; });
     this.buttons = [['mode', 0, 0, 2], ['who', 2, 0, 2], ['flip', 0, 1, 1], ['out', 1, 1, 1], ['in', 2, 1, 1], ['photo', 3, 1, 1]];
     this.draw();
   }
   draw(lit) {
     const c = this.canvas.getContext('2d'), m = this.mod, label = { mode: VR_MODES.find(([k]) => k === m.s.mode)?.[1] || 'Free', who: this.actions.name(), flip: m.flip ? 'Front' : 'Back', out: 'Wide', in: 'Zoom', photo: 'Photo' };
-    c.fillStyle = '#20261a'; c.fillRect(0, 0, 1024, 224); c.font = '600 44px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (const [k, x, y, w] of this.buttons) { c.fillStyle = k === lit ? '#c9dc7c' : '#3d4a2c'; c.beginPath(); c.roundRect(x * 256 + 6, y * 112 + 6, w * 256 - 12, 100, 18); c.fill(); c.fillStyle = k === lit ? '#1b230f' : '#f2efe0'; c.fillText(label[k], x * 256 + w * 128, y * 112 + 58, w * 256 - 40); }
+    c.fillStyle = '#20261a'; c.fillRect(0, 0, 1024, 312); c.font = '600 56px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const [k, x, y, w] of this.buttons) { c.fillStyle = k === lit ? '#c9dc7c' : '#3d4a2c'; c.beginPath(); c.roundRect(x * 256 + 6, y * 156 + 6, w * 256 - 12, 144, 22); c.fill(); c.fillStyle = k === lit ? '#1b230f' : '#f2efe0'; c.fillText(label[k], x * 256 + w * 128, y * 156 + 80, w * 256 - 40); }
     this.tex.needsUpdate = true;
   }
   toggle(head, headQ) {
-    this.open = !this.open; this.group.visible = this.open; this.held = -1; if (!this.open) return;
+    this.open = !this.open; this.group.visible = this.open; this.held = -1; this.touch.reset(); if (!this.open) return;
     const f = V(0, 0, -1).applyQuaternion(headQ); f.y = 0; if (f.lengthSq() < 0.01) f.set(0, 0, -1); f.normalize();
     this.group.position.copy(head).addScaledVector(f, 0.42); this.group.position.y -= 0.06; look(head, this.group.position, this.group.quaternion);
     this.mod.setMode('held'); this.mod.snap = true; this.draw();
@@ -117,24 +120,20 @@ export class Tablet {
   // hands: [{ pos, quat, grip }]. Returns the hand index to buzz, or -1.
   update(dt, hands) {
     if (!this.open) return -1;
-    const g = this.group; this.cool -= dt;
+    const g = this.group;
     const M = (h) => new THREE.Matrix4().compose(h.pos, h.quat, V(1, 1, 1));
     if (this.held >= 0 && !hands[this.held].grip) this.held = -1;
     if (this.held < 0) for (let i = 0; i < 2; i++) {
-      if (!hands[i].grip || hands[i].was || g.worldToLocal(hands[i].pos.clone()).length() > 0.3) continue;
+      if (!hands[i].grip || hands[i].was || !hands[i].pos || this.touch.hands[i].over || g.worldToLocal(hands[i].pos.clone()).length() > 0.36) /* a fist pointing at the buttons is pressing, not grabbing */ continue;
       this.held = i; g.updateMatrix(); this.offset.copy(M(hands[i]).invert()).multiply(g.matrix); break;
     }
     if (this.held >= 0) M(hands[this.held]).multiply(this.offset).decompose(g.position, g.quaternion, V());
     g.updateMatrixWorld();
     let buzz = -1;
     for (let i = 0; i < 2; i++) {
-      hands[i].was = hands[i].grip; if (i === this.held) continue;
-      const tip = g.worldToLocal(V(0, -0.012, -0.085).applyQuaternion(hands[i].quat).add(hands[i].pos)), inside = tip.z < 0.022 && tip.z > -0.05;
-      if (inside && !hands[i].poke && this.cool <= 0) {
-        const x = (tip.x + 0.168) / 0.084, y = (-0.0623 - tip.y) / 0.0368, b = this.buttons.find(([, bx, by, w]) => x >= bx && x < bx + w && y >= by && y < by + 1);
-        if (b) { this.press(b[0]); this.draw(b[0]); this.cool = 0.25; this.lit = 0.25; buzz = i; }
-      }
-      hands[i].poke = tip.z < 0.035 && tip.z > -0.08;
+      hands[i].was = hands[i].grip;
+      const key = this.touch.update(i, i === this.held ? null : hands[i]);
+      if (key) { this.press(key.id); this.draw(key.id); this.lit = 0.25; buzz = i; }
     }
     if (this.lit > 0 && (this.lit -= dt) <= 0) this.draw();
     return buzz;

@@ -196,7 +196,7 @@ async function start() {
   $('vr').addEventListener('click', enterVR); $('vr-hud').hidden = !device.vr; $('vr-hud').addEventListener('click', enterVR);
 
   const handQ = [new THREE.Quaternion(), new THREE.Quaternion()], headQ = new THREE.Quaternion(), rigQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
-  const grips = [0, 1].map((i) => ({ pos: null, quat: null, grip: false, was: false, poke: false }));
+  const grips = [0, 1].map((i) => ({ pos: null, quat: null, grip: false, was: false, trigger: false }));
   let fresh = false, snap = false; const pressed = {};
   function buzz(i, k, ms) { const side = i ? 'right' : 'left'; for (const src of session?.inputSources || []) if (src.handedness === side) src.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms); }
   loco.onTap = (i, p, k) => { sound.tap(p, k); buzz(i, 0.25 + k * 0.5, 35); net.send(EV.TAP, { h: i, k: Math.round(k * 100) / 100 }); };
@@ -213,7 +213,7 @@ async function start() {
         if (wrist) h.local.add(new THREE.Vector3(0, 0, -0.07).applyQuaternion(handQ[i])); // palm centre
         else handQ[i].multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0, i ? -1.3 : 1.3))); // fist angle to open palm
       }
-      const g = src.gamepad; grips[i].grip = !!g?.buttons[src.hand ? 0 : 1]?.pressed; if (!g || src.hand) continue;
+      const g = src.gamepad; grips[i].grip = !!g?.buttons[src.hand ? 0 : 1]?.pressed; grips[i].trigger = !src.hand && !!g?.buttons[0]?.pressed; if (!g || src.hand) continue;
       if (i === 1) { const x = g.axes[2] ?? 0; if (Math.abs(x) > 0.7 && !snap) { snap = true; loco.turn(-Math.sign(x) * Math.PI / 6); } else if (Math.abs(x) < 0.35) snap = false; }
       for (const [b, act] of [[4, toggleMic], [5, i ? spawn : toggleTablet]]) { const k = i + ':' + b, on = !!g.buttons[b]?.pressed; if (on && !pressed[k]) act(); pressed[k] = on; }
     }
@@ -329,8 +329,8 @@ async function start() {
     game.update(dt, self && active ? pose : null);
     const who = subject(); mod.update(dt, who?.pose);
     for (const p of subjects()) if (p.avatar !== self || !self.self) { const own = mod.s.mode === 'eyes' && p.avatar === who?.avatar; p.avatar.headGroup.visible = p.avatar.tag.visible = !own; }
-    if (session) { grips.forEach((g, i) => { g.pos = pose.hand[i]; g.quat = pose.handQ[i]; if (!loco.hands[i].tracked) g.grip = false; }); const b = tablet.update(dt, grips); if (b >= 0) buzz(b, 0.6, 30); }
-    const poke = computer.update(dt, self && active ? [0, 1].map((i) => ({ pos: loco.hands[i].tracked ? pose.hand[i] : null, quat: pose.handQ[i] })) : null); if (poke >= 0) buzz(poke, 0.6, 30);
+    if (session) { grips.forEach((g, i) => { const on = loco.hands[i].tracked; g.pos = on ? pose.hand[i] : null; g.quat = pose.handQ[i]; if (!on) g.grip = g.trigger = false; }); const b = tablet.update(dt, grips); if (b >= 0) buzz(b, 0.6, 30); }
+    const poke = computer.update(dt, self && active ? [0, 1].map((i) => ({ pos: loco.hands[i].tracked && !(tablet.open && (tablet.held === i || tablet.touch.hands[i].over)) ? pose.hand[i] : null, quat: pose.handQ[i], trigger: grips[i].trigger })) : null); if (poke >= 0) buzz(poke, 0.6, 30);
     lava.update(game.lavaY, world.lava.from, t); avatarTime.value = t;
     shroud.material.opacity += THREE.MathUtils.clamp(veil - shroud.material.opacity, -dt * 2, dt * 3); shroud.visible = shroud.material.opacity > 0.01;
     if (session) { eye.copy(pose.head); q.copy(pose.headQ); } else { eye.copy(shot.position); q.copy(shot.quaternion); }

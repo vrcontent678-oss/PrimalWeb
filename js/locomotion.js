@@ -139,6 +139,7 @@ export class Locomotion {
       this.position.addScaledVector(rem, t); this.head.addScaledVector(rem, t);
       if (!blocked) break;
       if (nn.y > 0.6) this.grounded = true;
+      if (nn.y > 0.9 && Math.hypot(this.velocity.x, this.velocity.z) < 0.4 && this.velocity.y <= 0) { this.velocity.set(0, 0, 0); break; } // sit still on gentle slopes
       rem.multiplyScalar(1 - t); rem.addScaledVector(nn, -Math.min(0, rem.dot(nn)) + 1e-5);
       this.velocity.addScaledVector(nn, -Math.min(0, this.velocity.dot(nn)));
     }
